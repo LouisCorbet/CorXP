@@ -1,72 +1,189 @@
 # CorXP
 
-CorXP transforme la pratique d'activités réelles en progression : domaines, compétences, XP, niveaux et succès.
+Application Android locale de progression (compétences, XP, succès), avec widgets et distribution d'APK sur app.louiscorbet.fr.
 
-**État : socle technique initial.** Android d'abord ; données locales, aucune authentification, aucune API métier. Le site `app.louiscorbet.fr` permet de télécharger les APK et sert un manifeste de mises à jour. Les fonctionnalités métier ne sont pas encore implémentées.
+**État : socle technique non encore validé par une compilation réelle.** Le serveur Docker ne compile pas l'application : la compilation se fait sur le PC Windows.
 
-## Choix structurants
+## Installation complète sur Windows — premier démarrage
 
-| Partie | Technologie | Pourquoi |
-| --- | --- | --- |
-| Application | React Native + Expo SDK 58 | Un code TypeScript, génération native Android, évolution iOS possible |
-| Stockage | SQLite via expo-sqlite | Local-first, utilisable hors ligne, sans serveur |
-| Widgets | expo-widgets + @expo/ui/jetpack-compose | Widgets Android natifs, sans Expo Go |
-| XP | Moteur TypeScript pur | Calculs testables indépendamment de l'interface |
-| Build Android | Android SDK + Gradle local | Gratuit, sans EAS Build ni GitHub Actions |
-| Serveur de distribution | Caddy sous Docker Compose | HTTPS et fichiers statiques ; zéro backend métier |
-| Livraisons | APK signé, SSH/SCP, latest.json | Installation par lien et mises à jour proposées dans l'application |
+### 1. Installer les prérequis (une seule fois)
 
-## Documentation
+| Logiciel | Utilité | Téléchargement |
+|---|---|---|
+| Git | Cloner et mettre à jour le projet | https://git-scm.com/downloads/win |
+| Node.js LTS (>= 22.13) | npm et Expo | https://nodejs.org/ |
+| Android Studio | Gestion des SDK et outils Android | https://developer.android.com/studio |
+| JDK 17 (complet, pas uniquement JRE) | Compilation Gradle | https://adoptium.net/temurin/releases/?version=17 |
+| PowerShell | Exécuter le menu de compilation | Déjà présent sur Windows |
 
-- [Architecture et arbitrages](docs/ARCHITECTURE.md)
-- [Développement sur Windows](docs/DEVELOPMENT.md)
-- [Compiler, tester, signer et publier](docs/RELEASE.md)
-- [Installer ou migrer le serveur](docs/SERVER.md)
-- [Périmètre produit et conventions](docs/PRODUCT.md)
+Installer Node avec npm. Android Studio sert à installer les outils, pas à écrire du code ni à utiliser obligatoirement un émulateur.
 
-## Compiler et livrer (Windows)
+### 2. Configurer le SDK Android
 
-Lance `powershell .\scripts\corxp.ps1` depuis la racine du dépôt. Deux choix :
-1. **Compiler et tester** : build de développement sur Android via ADB Wi-Fi/USB ; aucun changement serveur.
-2. **Compiler et publier** : nouveau build release signé, version et changelog automatiquement déduits de Git et du manifeste de la dernière publication.
+Dans Android Studio : **More Actions → SDK Manager** (ou **Settings → Languages & Frameworks → Android SDK**).
 
-Les deux compilations sont **indépendantes**. Voir [le guide des releases](docs/RELEASE.md).
+- **SDK Platforms** : installer la plateforme correspondant à la configuration Expo du dépôt (initialement **Android API 37**).
+- **SDK Tools** : cocher **Android SDK Platform-Tools**, **Android SDK Build-Tools** et **Android SDK Command-line Tools (latest)**.
+- Repérer l'emplacement affiché dans **Android SDK Location**, généralement `C:\Users\TON_NOM\AppData\Local\Android\Sdk`.
 
-## Démarrage rapide
+Pas besoin d'installer tous les SDK ni un émulateur si tu utilises ton téléphone.
 
-### Serveur autonome (nouvelle machine avec Docker + Compose)
+### 3. Variables d'environnement Windows
+
+Chercher **« Modifier les variables d'environnement pour votre compte »**.
+
+Ajouter dans les variables utilisateur :
+
+- `ANDROID_HOME` : chemin réel du SDK noté dans Android Studio (ex. `C:\Users\TON_NOM\AppData\Local\Android\Sdk`).
+- `JAVA_HOME` : chemin réel du **JDK 17**, sans `\bin` (ex. `C:\Program Files\Eclipse Adoptium\jdk-17...`).
+- Dans `Path`, ajouter `%ANDROID_HOME%\platform-tools` et `%JAVA_HOME%\bin` si absents.
+
+**Fermer et rouvrir PowerShell**, puis vérifier :
+
+```powershell
+git --version
+node --version
+npm --version
+java -version
+adb version
+echo $env:ANDROID_HOME
+echo $env:JAVA_HOME
+```
+
+Toutes les commandes doivent réussir ; Java doit afficher la version **17**. Le SDK et le JDK sont deux dossiers différents.
+
+### 4. Cloner le dépôt sur le PC
+
+Dans PowerShell, depuis l'emplacement de ton choix :
+
+```powershell
+git clone https://github.com/LouisCorbet/CorXP.git
+cd CorXP
+cd mobile
+npm install
+cd ..
+```
+
+Le dépôt GitHub est **privé** : Git peut te demander de t'authentifier.
+
+Si le projet est déjà cloné sur ton PC, **ne pas le cloner une seconde fois**. Depuis le dossier du clone :
+
+```powershell
+git pull origin main
+```
+
+La commande de compilation s'exécute depuis la **racine de CorXP** (le dossier contenant `scripts` et `mobile`).
+
+### 5. Connecter ton Android en Wi-Fi, sans câble
+
+Sur Android **11 ou plus récent** :
+
+1. Activer les **Options développeur** en appuyant 7 fois sur le **numéro de build** dans les informations du téléphone (chemin variable selon le fabricant).
+2. Activer le **Débogage sans fil** dans les options développeur.
+3. Connecter PC et téléphone au **même Wi-Fi**.
+4. Dans Débogage sans fil, choisir **Associer l'appareil avec un code d'association**.
+
+Sur Windows, utiliser l'IP et le **port d'association** affichés :
+
+```powershell
+adb pair IP_DU_TELEPHONE:PORT_ASSOCIATION
+```
+
+Entrer le code demandé. Ensuite, depuis l'écran principal du débogage sans fil, récupérer le **port de connexion**, généralement différent :
+
+```powershell
+adb connect IP_DU_TELEPHONE:PORT_CONNEXION
+adb devices
+```
+
+Le téléphone doit apparaître avec le statut `device`. Vérifier les autorisations sur le téléphone si `unauthorized` s'affiche. Certains Wi-Fi invités isolent les appareils et empêchent cette connexion.
+
+### 6. Compiler et tester l'application
+
+Depuis la racine du projet :
+
+```powershell
+.\scripts\corxp.ps1
+```
+
+Choisir **1 — Compiler et tester sur mon téléphone**.
+
+Le script installe les dépendances, compile le build Android de développement et l'installe via ADB. La première compilation peut prendre du temps (téléchargements Android/Gradle).
+
+**Important :** cette version utilise normalement le serveur JavaScript **Metro** sur le PC. Garder Metro disponible pendant les tests. L'option 1 **n'envoie rien sur le serveur** et **ne demande pas de clé de signature release**.
+
+Une fois l'application installée, ouvrir **CorXP** sur le téléphone. Pour vérifier le widget, appuyer longuement sur l'écran d'accueil → **Widgets** → **CorXP**, si le build natif le prend en charge.
+
+### 7. Prochains tests après une modification GitHub
+
+```powershell
+git pull origin main
+.\scripts\corxp.ps1
+```
+
+Choisir à nouveau **1**.
+
+### Dépannage
+
+| Message | Que vérifier ? |
+|---|---|
+| `adb n'est pas reconnu` | SDK Platform-Tools installé et ajouté au `Path`, puis relancer PowerShell |
+| `java n'est pas reconnu` / mauvaise version | `JAVA_HOME` pointe vers JDK 17 ; `Path` contient `%JAVA_HOME%\bin` |
+| `SDK location not found` | `ANDROID_HOME` pointe vers le dossier **Sdk**, pas Android Studio |
+| Téléphone absent dans `adb devices` | Wi-Fi, débogage sans fil, ports et autorisations Android |
+| Scripts `.ps1` bloqués par PowerShell | Après vérification du script, lancer ponctuellement `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\corxp.ps1` |
+| Erreur Expo/Gradle/widget | Conserver **l'erreur complète** : le premier build réel peut révéler des problèmes de configuration |
+
+## Menu de livraison : seulement deux actions
+
+```powershell
+.\scripts\corxp.ps1
+```
+
+| Action | Résultat |
+|---|---|
+| **1. Compiler et tester** | Build de développement installé sur ton téléphone ; **aucune publication** |
+| **2. Compiler et publier** | Nouveau build release autonome signé, numéro de version et changelog automatiques, APK envoyé sur le serveur par SSH |
+
+Les deux compilations sont **indépendantes**. L'option 2 exige en plus une **clé de signature Android** sauvegardée sur le PC et l'accès SSH au serveur. Voir [guide de publication](docs/RELEASE.md).
+
+## Serveur de téléchargement (indépendant du PC)
+
+Le serveur ne stocke pas les données des utilisateurs et ne compile rien. Il fournit seulement la landing page, les APK et un manifeste de mise à jour.
+
+Pour un serveur **neuf** (Docker + Compose déjà installés) :
 
 ```bash
-git clone https://github.com/LouisCorbet/CorXP.git
 cd CorXP/server
 docker compose up -d
 ```
 
-Il faut pointer le DNS de `app.louiscorbet.fr` vers le serveur et ouvrir TCP 80/443 ; Caddy obtiendra le certificat HTTPS automatiquement. **Ne lancez pas ce compose tel quel si un autre Caddy utilise déjà les ports 80/443** : voir [mode Caddy existant](docs/SERVER.md).
+Si un Caddy utilise déjà les ports 80/443, utiliser plutôt :
 
-Aucun chemin `/opt/...` n'est imposé. Le script de publication sur le serveur demande explicitement l'emplacement du clone distant (argument `-RemoteDir` ou variable `CORXP_SERVER_DIR`). Voir [guide serveur](docs/SERVER.md).
-
-Le site fonctionne avant la publication du premier APK : le téléchargement s'affiche alors comme indisponible. La publication des APK nécessite la clé de signature Android et un accès SSH au serveur.
-
-### Application Android (Windows)
-
-```powershell
-cd mobile
-npm install
-npx expo run:android --device
+```bash
+cd CorXP/server
+docker compose -f compose.existing-caddy.yaml up -d
 ```
 
-Pré-requis : Node.js 22.13+, Android Studio/SDK, JDK 17, ADB et débogage USB ou sans fil (voir guide). Cette commande installe un build **de développement**, qui dépend normalement de Metro ; un APK autonome se construit avec le script release et sa signature.
+Configurer le reverse proxy existant selon [docs/SERVER.md](docs/SERVER.md). Les chemins Compose sont **relatifs au dépôt** : aucun emplacement `/opt/...` imposé.
 
-## Règles d'exploitation
+## Choix techniques
 
-- Le téléphone reste la source de vérité : aucune saisie ni XP ne dépend du serveur.
-- Le serveur public n'héberge que le site, les APK et le manifeste.
-- Les fichiers `server/releases/*.apk` et `server/updates/latest.json` sont des artefacts publiés, **pas** des fichiers source Git.
-- La clé de signature Android et ses mots de passe ne vont **jamais** dans Git.
-- L'identifiant Android `fr.louiscorbet.corxp` et la clé de signature doivent rester identiques entre les versions.
-- Les sauvegardes des APK publiés et du certificat sont souhaitables ; la sauvegarde des données des téléphones requiert une fonctionnalité d'export, à développer.
+| Composant | Technologie | Raison |
+|---|---|---|
+| Application | Expo, React Native, TypeScript | Application Android native, évolution iOS possible |
+| Stockage | SQLite | Local-first et hors ligne |
+| Widgets | Expo Widgets + modules natifs Android | Widgets d'écran d'accueil ; Expo Go ne suffit pas |
+| XP | TypeScript indépendant | Calcul déterministe et testable |
+| Compilation | Android SDK + Gradle sur Windows | Sans EAS Build ni GitHub Actions |
+| Site de téléchargement | Docker Compose, Caddy / Nginx | Serveur léger, reproductible |
 
-## État de validation
+## Documentation détaillée
 
-Le dépôt est amorcé avec les fichiers d'infrastructure et de l'application. **Aucun build Android ni démarrage Docker sur le serveur de production n'a été exécuté depuis cette session**. Les procédures doivent être validées sur ta machine et ton serveur avant une première distribution publique.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Développement Windows](docs/DEVELOPMENT.md)
+- [Compilation release et publication](docs/RELEASE.md)
+- [Installation / migration serveur](docs/SERVER.md)
+- [Décisions produit](docs/PRODUCT.md)
+
+**État de validation :** les scripts de build Android et de publication n'ont pas encore été exécutés de bout en bout dans un environnement Windows réel.
