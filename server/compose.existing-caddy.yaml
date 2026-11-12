@@ -1,0 +1,14 @@
+services:
+  corxp-site:
+    image: nginx:alpine
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./releases:/usr/share/nginx/html/releases:ro
+      - ./updates:/usr/share/nginx/html/updates:ro
+    networks:
+      - web
+
+networks:
+  web:
+    external: true

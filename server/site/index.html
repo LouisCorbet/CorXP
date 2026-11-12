@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111321">
+  <meta name="description" content="CorXP : développez vos compétences dans la vraie vie. Téléchargez l'application Android.">
+  <title>CorXP — La vie est un RPG</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: #101220; color: #f6f5ff; line-height: 1.5; }
+    body::before { content: ""; position: fixed; top:-250px; right:-190px; width:850px; height:850px; border-radius:50%; background: radial-gradient(circle, #7962e92a 0%, transparent 68%); z-index:-1; pointer-events:none; }
+    a { color: inherit; }
+    .container { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+    header { display:flex; align-items:center; justify-content:space-between; padding: 27px 0; border-bottom:1px solid #ffffff14; }
+    .brand { font-size:23px; letter-spacing:-1px; font-weight:900; text-decoration:none; }
+    .brand span, .accent { color:#b9a7ff; }
+    nav a { text-decoration:none; font-size:13px; color:#babbd0; margin-left:24px; }
+    nav a:hover { color:#fff; }
+    .hero { display:grid; grid-template-columns: 1fr 0.88fr; gap:64px; align-items:center; padding:110px 0 96px; }
+    .eyebrow { color:#baa9ff; text-transform:uppercase; letter-spacing:3px; font-size:12px; font-weight:800; }
+    h1 { font-size: clamp(52px,7vw,90px); letter-spacing:-5px; line-height:1.04; margin:20px 0 24px; font-weight:900; }
+    .lead { color:#b6b7cd; font-size:19px; max-width:530px; line-height:1.65; margin:0 0 34px; }
+    .btn { display:inline-flex; justify-content:center; align-items:center; gap:12px; font-weight:800; border-radius:12px; border:0; background:#c0b0ff; color:#17132d; text-decoration:none; padding:17px 24px; min-height:56px; transition: transform .2s, background .2s; }
+    a.btn:hover { transform:translateY(-2px); background:#d2c8ff; }
+    .btn[aria-disabled="true"] { background:#46405e; color:#c9c4d6; cursor:default; pointer-events:none; }
+    .meta { margin-top:16px; font-size:13px; color:#9397b0; }
+    .preview { background:linear-gradient(145deg,#252840,#151729); border:1px solid #69608a55; border-radius:32px; padding:32px; box-shadow:0 24px 85px #0005; transform:rotate(2deg); }
+    .small-label { letter-spacing:2px; font-size:11px; color:#a8abc7; font-weight:700; }
+    .level { font-size:56px; font-weight:900; letter-spacing:-2px; margin:10px 0 4px; }
+    .progress { height:14px; background:#45435c; border-radius:99px; overflow:hidden; margin:17px 0 10px; }
+    .progress b { display:block; width:72%; height:100%; border-radius:99px; background:linear-gradient(90deg,#8d77eb,#dac5ff); }
+    .inline-stats { display:flex; justify-content:space-between; color:#bfc0d3; font-size:13px; }
+    .skill { margin-top:24px; display:flex; justify-content:space-between; align-items:center; padding:18px 18px; border:1px solid #ffffff16; background:#ffffff08; border-radius:15px; }
+    .skill strong { display:block; font-size:15px; }
+    .skill small { display:block; color:#a5a7bb; font-size:12px; margin-top:4px; }
+    .pill { color:#cabaff; background:#8f6aff25; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:700; }
+    section { padding:35px 0 95px; }
+    h2 { font-size:clamp(26px,4vw,40px); letter-spacing:-1.4px; margin:12px 0 25px; }
+    .cards { display:grid; grid-template-columns: repeat(3,1fr); gap:20px; }
+    .card { background:#1a1d30; border:1px solid #ffffff12; border-radius:22px; padding:26px; min-height:190px; }
+    .card .number { font-size:13px; font-weight:800; color:#bba9ff; }
+    h3 { margin:15px 0 8px; font-size:19px; }
+    .card p, .install p { color:#aeb0c6; font-size:14px; margin:0; line-height:1.7; }
+    .install { border-top:1px solid #ffffff16; display:grid; grid-template-columns:1fr 1fr; gap:50px; align-items:start; }
+    .install ol { color:#c5c6d9; padding-left:22px; line-height:2; }
+    .note { padding:18px; border-radius:14px; background:#201e31; color:#b8b5ca; font-size:13px; border:1px solid #ffffff16; }
+    footer { border-top:1px solid #ffffff16; color:#8588a3; font-size:13px; padding:30px 0 45px; display:flex; justify-content:space-between; }
+    @media(max-width:800px) { .hero,.install { grid-template-columns:1fr; gap:40px; } .hero { padding:70px 0; } .preview { transform:none; } .cards { grid-template-columns:1fr; } h1 { letter-spacing:-2.5px; } nav a { margin-left:12px; } }
+    @media(max-width:450px) { header { align-items:flex-start; gap:10px; } nav { display:flex; flex-wrap:wrap; justify-content:flex-end; } nav a { margin-left:8px; } .preview { padding:24px; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="brand" href="/">Cor<span>XP</span></a>
+      <nav><a href="#concept">Le concept</a><a href="#installation">Installation</a></nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div>
+          <div class="eyebrow">La vie est un RPG</div>
+          <h1>Progresse.<br><span class="accent">Pour de vrai.</span></h1>
+          <p class="lead">Des compétences qui évoluent avec tes actions, des niveaux à débloquer et des succès qui témoignent de tes progrès. Pas de farming virtuel : ici, tu joues dans la vraie vie.</p>
+          <a id="download" class="btn" aria-disabled="true">Application bientôt disponible</a>
+          <div class="meta" id="version">Android · Version de lancement en préparation</div>
+        </div>
+        <div class="preview" aria-label="Aperçu conceptuel de la progression dans CorXP">
+          <div class="small-label">TON AVENTURE</div>
+          <div class="level">Niveau <span class="accent">12</span></div>
+          <div class="small-label">PROGRESSION — APERÇU ILLUSTRATIF</div>
+          <div class="progress"><b></b></div>
+          <div class="inline-stats"><span>7 200 XP</span><span>10 000 XP</span></div>
+          <div class="skill"><div><strong>Musculation</strong><small>Gagne de l'XP en t'entraînant</small></div><span class="pill">+XP</span></div>
+          <div class="skill"><div><strong>Commerce</strong><small>Progresser par la pratique</small></div><span class="pill">Niveau ↑</span></div>
+        </div>
+      </div>
+      <section id="concept">
+        <div class="eyebrow">Le concept</div>
+        <h2>Ton quotidien. Tes compétences.</h2>
+        <div class="cards">
+          <div class="card"><div class="number">01 / PRATIQUE</div><h3>Agis dans la vraie vie</h3><p>Enregistre tes activités depuis une interface rapide et adaptée à chaque domaine.</p></div>
+          <div class="card"><div class="number">02 / PROGRESSION</div><h3>Gagne de l'expérience</h3><p>Chaque action te fait progresser dans les compétences correspondantes.</p></div>
+          <div class="card"><div class="number">03 / MAÎTRISE</div><h3>Débloque des succès</h3><p>Les objectifs atteints révèlent ce que tu sais réellement faire.</p></div>
+        </div>
+      </section>
+      <section id="installation" class="install">
+        <div>
+          <div class="eyebrow">Téléchargement direct</div>
+          <h2>Installe CorXP sur Android.</h2>
+          <p>L'application fonctionne localement, même sans Internet. Pas besoin de compte pour commencer.</p>
+        </div>
+        <div>
+          <ol>
+            <li>Appuie sur le bouton de téléchargement en haut de cette page.</li>
+            <li>Ouvre le fichier APK téléchargé sur ton Android.</li>
+            <li>Autorise cette source d'installation si Android le demande.</li>
+            <li>Installe l'application et ajoute les widgets à ton écran d'accueil.</li>
+          </ol>
+          <div class="note">Android peut afficher un avertissement pour les applications installées hors Play Store. Installe uniquement les APK provenant de ce site officiel.</div>
+        </div>
+      </section>
+    </main>
+    <footer><span>© CorXP</span><span>Une application de Louis Corbet</span></footer>
+  </div>
+  <script>
+    (async () => {
+      try {
+        const response = await fetch('/updates/latest.json', { cache: 'no-store' });
+        if (!response.ok) return;
+        const data = await response.json();
+        const url = new URL(data.url, window.location.origin);
+        if (url.origin !== window.location.origin || !/^\/releases\/[a-zA-Z0-9._-]+\.apk$/.test(url.pathname)) return;
+        if (!Number.isSafeInteger(data.versionCode) || data.versionCode < 1) return;
+        const button = document.getElementById('download');
+        button.href = url.href;
+        button.removeAttribute('aria-disabled');
+        button.textContent = '↓ Télécharger pour Android';
+        document.getElementById('version').textContent = 'Android · Version ' + String(data.version || data.versionCode);
+      } catch (_) { /* Pas de version disponible tant que le premier APK n'est pas publié. */ }
+    })();
+  </script>
+</body>
+</html>

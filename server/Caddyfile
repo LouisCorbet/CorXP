@@ -1,0 +1,19 @@
+app.louiscorbet.fr {
+    encode zstd gzip
+    @updates path /updates/*
+    header @updates Cache-Control "no-store"
+    @releases path /releases/*
+    header @releases Cache-Control "public, max-age=31536000, immutable"
+    handle /releases/* {
+        root * /srv
+        file_server
+    }
+    handle /updates/* {
+        root * /srv
+        file_server
+    }
+    handle {
+        root * /srv/site
+        file_server
+    }
+}
