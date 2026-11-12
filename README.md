@@ -36,6 +36,8 @@ docker compose up -d
 
 Il faut pointer le DNS de `app.louiscorbet.fr` vers le serveur et ouvrir TCP 80/443 ; Caddy obtiendra le certificat HTTPS automatiquement. **Ne lancez pas ce compose tel quel si un autre Caddy utilise déjà les ports 80/443** : voir [mode Caddy existant](docs/SERVER.md).
 
+Aucun chemin `/opt/...` n'est imposé. Le script de publication sur le serveur demande explicitement l'emplacement du clone distant (argument `-RemoteDir` ou variable `CORXP_SERVER_DIR`). Voir [guide serveur](docs/SERVER.md).
+
 Le site fonctionne avant la publication du premier APK : le téléchargement s'affiche alors comme indisponible. La publication des APK nécessite la clé de signature Android et un accès SSH au serveur.
 
 ### Application Android (Windows)

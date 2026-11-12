@@ -9,8 +9,8 @@ Ce serveur est **statique** : landing page, fichiers APK versionnés et `updates
 Prérequis externes : **Linux + Docker Engine + Docker Compose plugin**, Git, DNS `app.louiscorbet.fr` pointant sur l'IP publique, TCP 80/443 autorisés. Un simple `docker compose up -d` installe ensuite tout le service web (image Caddy, HTTPS et montage des fichiers), sans installer Node, Nginx ni un runtime applicatif.
 
 ```bash
-git clone https://github.com/LouisCorbet/CorXP.git /opt/corxp
-cd /opt/corxp/server
+git clone https://github.com/LouisCorbet/CorXP.git
+cd CorXP/server
 docker compose up -d
 docker compose logs -f
 ```
@@ -26,7 +26,7 @@ Accès : `https://app.louiscorbet.fr`. Le certificat HTTPS est obtenu par Caddy 
 Utiliser l'alternative fournie :
 
 ```bash
-cd /opt/corxp/server
+cd <emplacement-du-clone>/server
 docker compose -f compose.existing-caddy.yaml up -d
 ```
 
@@ -52,7 +52,16 @@ server/
 └── updates/latest.json            # Manifeste publié (non versionné dans Git)
 ```
 
-Les chemins des volumes sont relatifs au dossier `server/` du clone. Dans les deux modes, les fichiers distribués restent sur le disque de l'hôte.
+Les chemins des volumes sont relatifs au fichier Compose dans `server/` du clone, **pas** à un chemin absolu fixe. Dans les deux modes, les fichiers distribués restent sur le disque de l'hôte.
+
+## Démarrer depuis n'importe quel dossier
+
+Depuis le clone, exécuter `docker compose -f <chemin-du-clone>/server/compose.yaml up -d` ; les chemins des volumes restent correctement relatifs au fichier Compose. Alternativement, les scripts `scripts/server-up.sh` et `scripts/server-up.sh existing-caddy` déterminent eux-mêmes l'emplacement de leur dépôt :
+
+```bash
+/path/quelconque/CorXP/scripts/server-up.sh
+/path/quelconque/CorXP/scripts/server-up.sh existing-caddy
+```
 
 ## Vérifications
 
@@ -74,7 +83,13 @@ Pour migrer : cloner le dépôt sur le nouveau serveur, restaurer `releases/` et
 
 ## Publication et sécurité
 
-Utiliser `scripts/publish.ps1` sur Windows avec accès SSH/SCP au serveur. L'utilisateur SSH doit pouvoir écrire dans `/opt/corxp/server/releases` et `/opt/corxp/server/updates`. Le script met en place le manifeste en dernier.
+Utiliser `scripts/publish.ps1` sur Windows avec accès SSH/SCP au serveur. L'utilisateur SSH doit pouvoir écrire dans les sous-dossiers `releases/` et `updates/` du dossier `server/`, quel que soit son emplacement. Préciser le chemin réel avec `-RemoteDir` ou `CORXP_SERVER_DIR`. Le script met en place le manifeste en dernier.
+
+```powershell
+.\scripts\publish.ps1 -Version '0.1.0' -VersionCode 1 -SshTarget 'utilisateur@serveur' -RemoteDir '/home/utilisateur/projets/CorXP/server'
+```
+
+Le chemin ci-dessus est **un exemple** : remplacer par l'emplacement réel du clone sur le serveur. Le poste Windows n'a pas besoin de cloner le projet au même emplacement. Il est impossible pour le poste Windows de connaître automatiquement le chemin d'un clone sur une autre machine sans convention ou configuration.
 
 - N'exposer **que** HTTPS et les fichiers publics nécessaires.
 - Ne jamais mettre le keystore ou ses mots de passe sur le serveur public.

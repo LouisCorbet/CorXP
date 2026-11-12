@@ -39,13 +39,13 @@ Le script vérifie la présence des variables, exécute Expo prebuild + Gradle, 
 
 ## Publier sur le serveur
 
-Si la racine du dépôt est clonée sur le serveur dans `/opt/corxp` :
+Depuis ton PC Windows, indique **le dossier réel `server` sur la machine distante**, quel que soit l'endroit où le dépôt y a été cloné :
 
 ```powershell
-.\scripts\publish.ps1 -Version "0.1.0" -VersionCode 1 -SshTarget "utilisateur@serveur"
+.\scripts\publish.ps1 -Version "0.1.0" -VersionCode 1 -SshTarget "utilisateur@serveur" -RemoteDir "/home/utilisateur/CorXP/server"
 ```
 
-Publication : création de l'APK signé, calcul SHA-256, upload SCP dans `/opt/corxp/server/releases`, puis publication atomique du manifeste `/opt/corxp/server/updates/latest.json`. Le manifeste est publié **en dernier** pour éviter de proposer un fichier absent.
+Le chemin est un **exemple à remplacer**, ou à renseigner une fois dans la variable d'environnement PowerShell `CORXP_SERVER_DIR`. Publication : création de l'APK signé, calcul SHA-256, upload SCP dans `<RemoteDir>/releases`, puis publication atomique du manifeste `<RemoteDir>/updates/latest.json`. Le manifeste est publié **en dernier** pour éviter de proposer un fichier absent.
 
 Le site `https://app.louiscorbet.fr` affiche automatiquement le nouveau téléchargement.
 
