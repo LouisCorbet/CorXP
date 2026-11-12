@@ -1,0 +1,22 @@
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+Write-Host '=== CorXP ==='
+Write-Host '1. Compiler et tester sur mon telephone'
+Write-Host '2. Compiler et publier une nouvelle version'
+$choice = Read-Host 'Choix'
+if ($choice -eq '1') {
+    & (Join-Path $PSScriptRoot 'build.ps1')
+    if (-not $?) { throw 'Test echoue' }
+} elseif ($choice -eq '2') {
+    $file = Join-Path $root '.corxp.local.json'
+    $config = $null
+    if (Test-Path $file) { $config = Get-Content -Raw $file | ConvertFrom-Json }
+    $target = if ($config -and $config.sshTarget) { [string]$config.sshTarget } else { Read-Host 'SSH : utilisateur@serveur' }
+    $dir = if ($config -and $config.remoteDir) { [string]$config.remoteDir } else { Read-Host 'Chemin absolu du dossier server sur le serveur' }
+    if (-not $target -or -not $dir) { throw 'Configuration SSH incomplete' }
+    @{ sshTarget = $target; remoteDir = $dir } | ConvertTo-Json | Set-Content -Encoding utf8 $file
+    & (Join-Path $PSScriptRoot 'publish.ps1') -SshTarget $target -RemoteDir $dir
+    if (-not $?) { throw 'Publication echouee' }
+} else {
+    throw 'Choisir 1 ou 2'
+}

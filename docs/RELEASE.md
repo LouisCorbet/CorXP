@@ -1,66 +1,71 @@
-# Tester, signer et publier une nouvelle version Android
+# Tester et publier CorXP sous Windows
 
-## Deux types de builds
+## Deux actions, une commande
 
-**Développement** : `scripts/build.ps1`, installation ADB Wi-Fi ; Metro peut être nécessaire.
+Depuis la racine du dépôt local :
 
-**Release** : `scripts/build-release.ps1`, APK autonome signé avec **ta clé personnelle**, installable sur d'autres téléphones, sans PC ni Metro.
+```powershell
+.\scripts\corxp.ps1
+```
 
-## Clé de signature (à créer une seule fois)
+Le menu comporte **exactement deux options**.
 
-Depuis Windows avec le `keytool` du JDK :
+1. **Compiler et tester** : lance `scripts/build.ps1`, compile un build de développement et l'installe sur ton Android via ADB (USB ou Wi-Fi). **N'envoie rien sur le serveur.** Un serveur Metro peut être requis pour charger le code JavaScript.
+2. **Compiler et publier** : lance `scripts/publish.ps1`, calcule la prochaine version et le changelog, compile une **nouvelle release signée** puis l'envoie sur ton serveur. **Ne réutilise pas le build de test.**
+
+Le build de test et la publication sont volontairement indépendants.
+
+## Installation initiale sur le PC
+
+Prérequis : Git, Node.js, Java JDK, SDK Android, ADB, OpenSSH (SSH et SCP). Voir [DEVELOPMENT.md](DEVELOPMENT.md).
+
+Créer et sauvegarder une fois la **clé de signature** Android :
 
 ```powershell
 keytool -genkeypair -v -storetype PKCS12 -keystore "$HOME\corxp-release.p12" -alias corxp -keyalg RSA -keysize 3072 -validity 10000
 ```
 
-Conserver le fichier et ses mots de passe dans un coffre chiffré **et faire une sauvegarde hors ligne**. La perte du keystore empêche de publier des mises à jour compatibles avec une version déjà distribuée par APK.
-
-Avant de compiler, définir dans la session PowerShell :
+Conserver cette clé et ses mots de passe hors de Git, avec une copie de secours. Avant publication, définir ces variables dans la session PowerShell :
 
 ```powershell
 $env:CORXP_KEYSTORE_FILE = "$HOME\corxp-release.p12"
-$env:CORXP_KEYSTORE_PASSWORD = "..."
+$env:CORXP_KEYSTORE_PASSWORD = "<mot de passe>"
 $env:CORXP_KEY_ALIAS = "corxp"
-$env:CORXP_KEY_PASSWORD = "..."
+$env:CORXP_KEY_PASSWORD = "<mot de passe>"
 ```
 
-Ne pas enregistrer ces secrets dans des scripts, un `.env` committé ou un log partagé.
+La perte de cette clé empêche de mettre à jour sans désinstallation les APK déjà diffusés.
 
-## Compilation release
+Lors de la première publication, le menu demande l'utilisateur/serveur SSH et le **chemin réel** du dossier `server` sur la machine distante, sans supposer `/opt/corxp`. Ces deux paramètres (non secrets) sont conservés dans `.corxp.local.json`, ignoré par Git.
 
-```powershell
-.\scripts\build-release.ps1 -Version "0.1.0" -VersionCode 1
-```
+## Versionnement automatique
 
-Le script vérifie la présence des variables, exécute Expo prebuild + Gradle, et copie l'APK dans `dist/CorXP-0.1.0.apk`. Ne pas distribuer un APK signé avec la clé de débogage. Le plugin `mobile/plugins/withCorxpReleaseSigning.js` injecte la configuration de signature à chaque génération native.
+Le fichier distant `server/updates/latest.json` donne la version réellement publiée et le SHA Git de ses sources (`sourceCommit`).
 
-**Validation sur téléphone** : installer `dist/CorXP-0.1.0.apk` avec `adb install -r <chemin APK>` (connexion Wi-Fi ADB possible), puis tester le lancement sans Metro, les widgets, et la conservation SQLite lors d'une mise à jour.
+- **Première publication** : `0.1.0`, Android `versionCode=1`.
+- Commits `feat:` depuis la dernière publication : augmentation **mineure** (`0.1.0 → 0.2.0`).
+- Commits `fix:`, `docs:`, `chore:` ou autre : augmentation **corrective** (`0.1.0 → 0.1.1`).
+- Commit Conventional Commits de type `feat!:` ou `fix!:` : augmentation **majeure** (`0.1.0 → 1.0.0`).
+- Le `versionCode` Android augmente toujours de **1**, indépendamment du numéro lisible.
+- Les sujets des commits depuis le dernier `sourceCommit` alimentent automatiquement le changelog, regroupé en fonctionnalités, correctifs et autres changements.
+- Pour les anciens manifestes sans `sourceCommit`, l'historique exact est inconnu : la première publication avec ce mécanisme reprend les **30 derniers commits non fusionnés** au maximum.
 
-## Publier sur le serveur
+**Convention recommandée** pour les commits : `feat: ajout du suivi des séances`, `fix: correction du chrono`, `docs: mise à jour du guide`.
 
-Depuis ton PC Windows, indique **le dossier réel `server` sur la machine distante**, quel que soit l'endroit où le dépôt y a été cloné :
+La publication refuse un dépôt contenant des modifications non commitées, une branche différente de `main`, un commit identique à la dernière publication ou un historique divergent.
 
-```powershell
-.\scripts\publish.ps1 -Version "0.1.0" -VersionCode 1 -SshTarget "utilisateur@serveur" -RemoteDir "/home/utilisateur/CorXP/server"
-```
+## Sécurité et vérification
 
-Le chemin est un **exemple à remplacer**, ou à renseigner une fois dans la variable d'environnement PowerShell `CORXP_SERVER_DIR`. Publication : création de l'APK signé, calcul SHA-256, upload SCP dans `<RemoteDir>/releases`, puis publication atomique du manifeste `<RemoteDir>/updates/latest.json`. Le manifeste est publié **en dernier** pour éviter de proposer un fichier absent.
+Le script de publication :
+1. Lit la version existante via SSH.
+2. Détermine version, code Android et changelog.
+3. Compile et signe un APK neuf, sans reprendre celui des tests.
+4. Calcule son SHA-256.
+5. Téléverse un APK sous nom temporaire, puis le rend disponible.
+6. Publie le manifeste **en dernier** afin de ne jamais annoncer un fichier incomplet.
 
-Le site `https://app.louiscorbet.fr` affiche automatiquement le nouveau téléchargement.
+Il ne remplace pas volontairement un APK versionné existant.
 
-## Contrôles avant toute diffusion
+**À valider sur un appareil réel :** build release autonome (sans Metro), widgets, signature, mise à jour par-dessus la version précédente et conservation de SQLite. L'installation des mises à jour *dans l'application* reste une fonctionnalité future.
 
-- `VersionCode` nouveau et **strictement supérieur** à tous les précédents ; `Version` lisible (ex. 0.1.1).
-- Keystore, alias, package `fr.louiscorbet.corxp` et certificat **inchangés**.
-- Vérifier `npm run typecheck` et `npm test`, puis tester la version autonome sur Android.
-- Tester une mise à jour **par-dessus l'ancienne** sans perte des données locales.
-- Vérifier URL, SHA-256, APK complet et contenu du manifeste.
-- Sauvegarder et conserver d'anciennes versions. Ne pas écraser un APK ancien avec un contenu différent.
-- La fonction **mise à jour in-app** (détection/téléchargement/installateur) n'est **pas encore développée** ; seul le manifeste et la page de téléchargement existent au départ.
-
-## Retour arrière
-
-Un ancien APK avec un `versionCode` inférieur ne se réinstalle généralement pas par-dessus une version plus récente. En cas de problème, publier un **nouvel APK** reprenant le code précédent mais avec un `versionCode` supérieur ; conserver les migrations SQLite compatibles.
-
-Pas d'EAS Build, pas de GitHub Actions, pas d'obligation Play Store.
+Aucune compilation cloud Expo ou GitHub Actions n'est utilisée.

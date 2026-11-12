@@ -24,6 +24,14 @@ CorXP transforme la pratique d'activités réelles en progression : domaines, co
 - [Installer ou migrer le serveur](docs/SERVER.md)
 - [Périmètre produit et conventions](docs/PRODUCT.md)
 
+## Compiler et livrer (Windows)
+
+Lance `powershell .\scripts\corxp.ps1` depuis la racine du dépôt. Deux choix :
+1. **Compiler et tester** : build de développement sur Android via ADB Wi-Fi/USB ; aucun changement serveur.
+2. **Compiler et publier** : nouveau build release signé, version et changelog automatiquement déduits de Git et du manifeste de la dernière publication.
+
+Les deux compilations sont **indépendantes**. Voir [le guide des releases](docs/RELEASE.md).
+
 ## Démarrage rapide
 
 ### Serveur autonome (nouvelle machine avec Docker + Compose)

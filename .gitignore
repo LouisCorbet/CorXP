@@ -1,4 +1,5 @@
 dist/
+.corxp.local.json
 *.p12
 *.keystore
 *.jks
