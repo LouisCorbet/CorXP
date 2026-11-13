@@ -45,6 +45,8 @@ module.exports = {
       // Ninja 1.10 (CMake 3.22.1) échoue sur les chemins C++ longs sous Windows.
       // CMake récent uniquement sur Windows : ne pas imposer cette version aux builds Linux.
       ['expo-build-properties', { android: isWindows ? { cmakeVersion: '3.31.6' } : {} }],
+      // Exécuter la personnalisation du receiver après la génération Expo (mods LIFO).
+      './plugins/withCorxpWidgetLaunch',
       [
         'expo-widgets',
         {
@@ -62,7 +64,6 @@ module.exports = {
           ]
         }
       ],
-      './plugins/withCorxpWidgetLaunch',
       './plugins/withCorxpReleaseSigning'
     ],
     extra: {
