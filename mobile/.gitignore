@@ -1,10 +1,29 @@
+# Dependencies and tooling caches
 node_modules/
 .expo/
+.expo-shared/
+.npm/
+.metro-health-check*
+*.tsbuildinfo
+
+# Generated native projects and build outputs
 android/
 ios/
+build/
+dist/
+.gradle/
 *.apk
 *.aab
+*.log
+
+# Generated app icons (npm postinstall)
+assets/icons/
+
+# Local configuration and signing credentials
+*.env
+*.env.local
 *.keystore
 *.jks
 *.p12
-*.env
+
+# package-lock.json is intentionally tracked.
