@@ -73,8 +73,8 @@ export function loadReminder():ReminderSettings {
     const value=JSON.parse(raw) as Partial<ReminderSettings>;
     return {
       enabled:value.enabled===true,
-      hour:Number.isInteger(value.hour)&&value.hour!>=0&&value.hour!<=23?value.hour!:DEFAULT_REMINDER.hour,
-      minute:Number.isInteger(value.minute)&&value.minute!>=0&&value.minute!<=59?value.minute!:DEFAULT_REMINDER.minute,
+      hour:typeof value.hour==='number'&&Number.isInteger(value.hour)&&value.hour>=0&&value.hour<=23?value.hour:DEFAULT_REMINDER.hour,
+      minute:typeof value.minute==='number'&&Number.isInteger(value.minute)&&value.minute>=0&&value.minute<=59?value.minute:DEFAULT_REMINDER.minute,
       weekdays:Array.isArray(value.weekdays)?[...new Set(value.weekdays.filter((d):d is number=>Number.isInteger(d)&&d>=1&&d<=7))]:[...DEFAULT_REMINDER.weekdays]
     };
   }catch{return {...DEFAULT_REMINDER,weekdays:[...DEFAULT_REMINDER.weekdays]};}
