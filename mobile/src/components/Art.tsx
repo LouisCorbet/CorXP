@@ -59,3 +59,11 @@ export function MusclePie({parts,size=180,background='#1D2336',ink='#FFFFFF'}:{p
   </Svg>;
 }
 export function artColor(index:number):string{return colors[index%colors.length]}
+
+/** Motif végétal/papier discret utilisé par le thème clair. */
+export function PaperTexture({size=110}:{size?:number}){
+  return <Svg width={size} height={size} viewBox="0 0 110 110">
+    <Path d="M12 94 Q55 70 92 14 M38 72 Q16 60 20 41 Q43 44 48 59 M60 45 Q85 35 91 55 Q75 67 59 57" fill="none" stroke="#729A7C" opacity={0.34} strokeWidth="3" strokeLinecap="round"/>
+    {[8,21,39,65,87,99].map((x,i)=><Circle key={i} cx={x} cy={(x*7)%100} r="1.7" fill="#B45E43" opacity={0.25}/>)}
+  </Svg>;
+}
