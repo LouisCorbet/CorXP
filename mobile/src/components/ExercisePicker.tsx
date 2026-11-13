@@ -1,0 +1,57 @@
+import React, { useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { EXERCISES, type Exercise } from '../domain/exercises';
+import { ExerciseArt } from './Art';
+
+export type UiPalette={bg:string;card:string;raised:string;text:string;muted:string;accent:string;line:string};
+export const PALETTES:Record<'dark'|'earth',UiPalette>={
+  dark:{bg:'#101322',card:'#1E2338',raised:'#30374F',text:'#F3F0FF',muted:'#B6BAD2',accent:'#B6A4FF',line:'#3B425A'},
+  earth:{bg:'#F3EBDD',card:'#FFF9EF',raised:'#E8D9C6',text:'#342E27',muted:'#7D7366',accent:'#B45E43',line:'#D8C9B6'}
+};
+export const ZONES:Record<string,string[]>={
+  'Haut du corps':['pectoraux','epaules','dorsaux','trapezes','biceps','triceps','avant_bras'],
+  Tronc:['abdominaux','obliques','lombaires'],
+  'Bas du corps':['quadriceps','ischio_jambiers','fessiers','adducteurs','mollets'],
+  Cardio:['cardio']
+};
+export function titleCase(key:string){return key.replaceAll('_',' ').replace(/^./,v=>v.toUpperCase())}
+export function Action({label,onPress,p,accent=false,small=false}:{label:string;onPress:()=>void;p:UiPalette;accent?:boolean;small?:boolean}){
+  return <Pressable accessibilityRole="button" onPress={onPress} style={{backgroundColor:accent?p.accent:p.raised,borderRadius:12,paddingHorizontal:small?10:14,paddingVertical:small?9:12,margin:3,alignItems:'center',justifyContent:'center'}}>
+    <Text style={{color:accent?p.bg:p.text,fontWeight:'800',fontSize:small?13:15}}>{label}</Text>
+  </Pressable>;
+}
+export function ExercisePicker({p,onChoose,onInfo,favorites=[],recent=[]}:{p:UiPalette;onChoose:(ex:Exercise)=>void;onInfo?:(ex:Exercise)=>void;favorites?:string[];recent?:string[]}){
+  const [zone,setZone]=useState('');
+  const [muscle,setMuscle]=useState('');
+  const [search,setSearch]=useState('');
+  const list=useMemo(()=>{
+    if(search.trim())return EXERCISES.filter(e=>e.name.toLowerCase().includes(search.toLowerCase().trim()));
+    if(zone&&muscle)return EXERCISES.filter(e=>e.dominant===muscle);
+    return [];
+  },[zone,muscle,search]);
+  const card=(ex:Exercise)=><Pressable key={ex.id} onPress={()=>onChoose(ex)} style={{backgroundColor:p.card,borderRadius:14,borderColor:p.line,borderWidth:1,padding:9,marginBottom:7,flexDirection:'row',alignItems:'center',gap:10}}>
+    <ExerciseArt size={58} id={ex.id} kind={ex.kind} label={ex.name.slice(0,9)} accent={p.accent} ink={p.text}/>
+    <View style={{flex:1}}><Text style={{color:p.text,fontWeight:'700',fontSize:15}}>{ex.name}</Text><Text style={{color:p.muted,fontSize:12}}>{titleCase(ex.dominant)}</Text></View>
+    {onInfo?<Pressable onPress={()=>onInfo(ex)} accessibilityLabel={`Détails de ${ex.name}`} style={{padding:10}}><Text style={{color:p.accent,fontSize:20}}>ⓘ</Text></Pressable>:null}
+    <Text style={{color:p.accent,fontSize:20}}>＋</Text>
+  </Pressable>;
+  const mini=(label:string,cb:()=>void)=><Action key={label} p={p} label={label} onPress={cb}/>;
+  return <View>
+    <TextInput placeholder="Rechercher un exercice..." value={search} onChangeText={setSearch} placeholderTextColor={p.muted} style={{color:p.text,backgroundColor:p.card,borderColor:p.line,borderWidth:1,padding:13,borderRadius:12,marginBottom:10}}/>
+    {!!search.trim()?list.map(card):!zone?<View>
+      {favorites.length>0?<><Text style={{color:p.text,fontWeight:'800',marginBottom:8}}>★ Favoris</Text>{favorites.map(id=>EXERCISES.find(ex=>ex.id===id)).filter((ex):ex is Exercise=>!!ex).map(card)}</>:null}
+      {recent.length>0?<><Text style={{color:p.text,fontWeight:'800',marginVertical:9}}>◷ Récents</Text>{recent.slice(0,4).map(id=>EXERCISES.find(ex=>ex.id===id)).filter((ex):ex is Exercise=>!!ex).map(card)}</>:null}
+      <Text style={{color:p.text,fontWeight:'800',marginVertical:10}}>Choisir une zone</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap'}}>{Object.keys(ZONES).map(z=>mini(z,()=>setZone(z)))}</View>
+    </View>:!muscle?<View>
+      <Text style={{color:p.text,fontWeight:'800',marginVertical:10}}>{zone} · Choisir un groupe</Text>
+      <View style={{flexDirection:'row',flexWrap:'wrap'}}>{ZONES[zone].map(m=>mini(titleCase(m),()=>setMuscle(m)))}</View>
+      <Action p={p} label="← Zones" onPress={()=>setZone('')} small/>
+    </View>:<View>
+      <Text style={{color:p.text,fontWeight:'800',marginVertical:10}}>{titleCase(muscle)} · Exercice</Text>
+      {list.map(card)}
+      <Action p={p} label="← Groupes" onPress={()=>setMuscle('')} small/>
+    </View>}
+    {!!search.trim()&&list.length===0?<Text style={{color:p.muted}}>Aucun exercice trouvé.</Text>:null}
+  </View>;
+}
