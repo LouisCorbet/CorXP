@@ -35,7 +35,7 @@ Serveur (Docker Compose)
 - `domain` et `skill` : catalogue des domaines et compétences.
 - `entry` : ID UUID, domaine, date de l'activité, dates de création/modification/suppression, référence des données spécifiques au domaine.
 - `xp_allocation` : quantité d'XP attribuée à chaque compétence pour une saisie, en conservant la version des règles.
-- `achievement` et `achievement_unlock` : succès calculés à partir des données ; **aucune XP donnée par les succès**.
+- `achievement` et `achievement_unlock` : succès calculés à partir des performances ; chaque succès débloqué donne une récompense d’XP **au domaine seulement**, une seule fois.
 - `module-specific tables` : par exemple séries de musculation (exercice, poids, répétitions) et séances reconstituées.
 
 Le schéma produit n'est **pas figé ni migré** dans ce premier commit. Seule la table technique de métadonnées locales est initialisée. Il faudra préserver les historiques par migrations versionnées.
@@ -43,12 +43,12 @@ Le schéma produit n'est **pas figé ni migré** dans ce premier commit. Seule l
 ## Calcul XP
 
 - Seule la pratique génère de l'XP.
-- Pour une série de musculation : XP bruts = poids (kg) × répétitions.
+- Pour une série de musculation : calcul normalisé par les 15 références de force, réduit par 100, selon les répartitions par exercice. Voir PRODUCT_V1.md.
 - Répartition en pourcentages entre compétences/muscles ; somme exacte des allocations = XP bruts, avec convention explicite d'arrondi.
 - Règles déterministes et versionnées, indépendantes du stockage/UI.
-- Les succès attestent une performance et sont déclenchés par les données, pas par les XP.
+- Les succès attestent une performance et sont déclenchés par les données ; leur récompense n’est appliquée qu’au domaine.
 
-Les conventions pour les exercices au poids du corps, les exercices unilatéraux et les décimales restent à définir.
+Tractions : 100 % du poids corporel ; pompes : 60 %. Le reste des conventions et les détails d’arrondi restent à valider.
 
 ## Widgets
 
