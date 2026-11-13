@@ -1,4 +1,4 @@
-import { Box, Column, Image, Row, Text, LinearProgressIndicator } from '@expo/ui/jetpack-compose';
+import { Box, Button, Column, Image, Row, Text, LinearProgressIndicator } from '@expo/ui/jetpack-compose';
 import { background, cornerRadius, fillMaxWidth, paddingAll, size } from '@expo/ui/jetpack-compose/modifiers';
 import { createWidget } from 'expo-widgets';
 
@@ -24,7 +24,7 @@ const ProgressWidgetView = (props: ProgressProps) => {
   return (
     // Pas de fond sur le conteneur extérieur : il créait un rectangle opaque
     // visible autour des quatre coins arrondis de la carte.
-    <Column modifiers={[fillMaxWidth()]}>
+    <Button {...({target:"open"} as any)} modifiers={[fillMaxWidth()]}>
       <Column modifiers={[fillMaxWidth(), cornerRadius(17), background(props.cardColor), paddingAll(11)]}>
         <Row verticalAlignment="center">
           <Box contentAlignment="center" modifiers={[size(52, 52)]}>
@@ -55,7 +55,7 @@ const ProgressWidgetView = (props: ProgressProps) => {
           {props.earnedInLevel} / {props.requiredForNext} XP · {remaining} restantes
         </Text>
       </Column>
-    </Column>
+    </Button>
   );
 };
 

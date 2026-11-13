@@ -3,6 +3,7 @@ import Svg, { Path, Line } from 'react-native-svg';
 import { Alert, Animated, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
+import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesome-app-icon';
 import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
@@ -11,7 +12,9 @@ import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry
 import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
-import { prepareDomainWidgetImages } from './src/services/widgetImages';
+import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
+import { globalProgressFromDomains } from './src/domain/globalProgress';
+import { prepareDomainWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
@@ -194,6 +197,7 @@ export default function App(){
   const p=PALETTES[profile.theme];
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
+  const globalProgress=globalProgressFromDomains([summary.domainXp]);
   const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
   useEffect(()=>{
     try{
@@ -207,22 +211,42 @@ export default function App(){
     if(!ready)return;
     let active=true;
     // L'application prépare les images ; le widget reçoit seulement des URI.
-    void prepareDomainWidgetImages()
-      .catch(error=>{
-        console.warn('CorXP widget images',error);
+    const palette={
+      bgColor:p.bg,cardColor:p.raised,accentColor:p.accent,
+      textColor:p.text,mutedColor:p.muted
+    };
+    void Promise.all([
+      prepareDomainWidgetImages().catch(error=>{
+        console.warn('CorXP widget domaine',error);
         return {accentIconUri:'',inkIconUri:''};
+      }),
+      prepareGlobalWidgetImage().catch(error=>{
+        console.warn('CorXP widget global',error);
+        return {crystalIconUri:''};
       })
-      .then(images=>{
-        if(!active)return;
-        ProgressWidget.updateSnapshot({
-          level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
-          requiredForNext:progress.requiredForNext,
-          bgColor:p.bg,cardColor:p.raised,accentColor:p.accent,textColor:p.text,mutedColor:p.muted,
-          ...images
-        });
+    ]).then(([domainImages,globalImages])=>{
+      if(!active)return;
+      // Chaque widget conserve son propre snapshot et ses propres XP.
+      ProgressWidget.updateSnapshot({
+        level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
+        requiredForNext:progress.requiredForNext,...palette,...domainImages
       });
+      GlobalProgressWidget.updateSnapshot({
+        level:globalProgress.level,totalXp:globalProgress.totalXp,
+        earnedInLevel:globalProgress.earnedInLevel,
+        requiredForNext:globalProgress.requiredForNext,...palette,...globalImages
+      });
+    }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
   },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme]);
+  // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
+  // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
+  useEffect(()=>{
+    if(!ready || !supportsAlternateIcons())return;
+    const selected=profile.theme==='dark'?null:profile.theme;
+    if(getAppIconState().selected===selected)return;
+    void setAppIcon(selected,{deferUntilBackground:true}).catch(e=>console.warn('CorXP icône',e));
+  },[ready,profile.theme]);
   const updateProfile=(next:StoredProfile)=>{
     try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
