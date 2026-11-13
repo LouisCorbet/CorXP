@@ -29,7 +29,7 @@ export function loadProfile():StoredProfile {
     name:get('name')??defaults.name,
     weightKg:Number.isFinite(weight)&&weight>0?weight:defaults.weightKg,
     avatar:get('avatar')??defaults.avatar,
-    theme:get('theme')==='earth'?'earth':'dark',
+    theme:(['dark','earth','ocean','forest','ember','neon'].includes(get('theme')??'dark') ? (get('theme') as StoredProfile['theme']) : 'dark'),
     favorites
   };
 }
@@ -61,4 +61,25 @@ export function storeEntry(entry:ActivityEntry):void {
 export function deleteEntry(id:string):void {
   ensureActivitySchema();
   initializeDatabase().runSync('DELETE FROM activity_entries WHERE id=?',[id]);
+}
+
+export type ReminderSettings={enabled:boolean;hour:number;minute:number;weekdays:number[]};
+export const DEFAULT_REMINDER:ReminderSettings={enabled:false,hour:19,minute:0,weekdays:[2,3,4,5,6]};
+export function loadReminder():ReminderSettings {
+  ensureActivitySchema();
+  const raw=initializeDatabase().getFirstSync<{value:string}>('SELECT value FROM profile_settings WHERE key=?',['reminder'])?.value;
+  if(!raw)return {...DEFAULT_REMINDER,weekdays:[...DEFAULT_REMINDER.weekdays]};
+  try {
+    const value=JSON.parse(raw) as Partial<ReminderSettings>;
+    return {
+      enabled:value.enabled===true,
+      hour:Number.isInteger(value.hour)&&value.hour!>=0&&value.hour!<=23?value.hour!:DEFAULT_REMINDER.hour,
+      minute:Number.isInteger(value.minute)&&value.minute!>=0&&value.minute!<=59?value.minute!:DEFAULT_REMINDER.minute,
+      weekdays:Array.isArray(value.weekdays)?[...new Set(value.weekdays.filter((d):d is number=>Number.isInteger(d)&&d>=1&&d<=7))]:[...DEFAULT_REMINDER.weekdays]
+    };
+  }catch{return {...DEFAULT_REMINDER,weekdays:[...DEFAULT_REMINDER.weekdays]};}
+}
+export function saveReminder(settings:ReminderSettings):void {
+  ensureActivitySchema();
+  initializeDatabase().runSync('INSERT OR REPLACE INTO profile_settings(key,value) VALUES (?,?)',['reminder',JSON.stringify(settings)]);
 }
