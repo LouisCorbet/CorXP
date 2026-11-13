@@ -22,6 +22,9 @@ module.exports = {
       versionCode
     },
     plugins: [
+      // Masquer la barre de navigation dès l'ouverture de l'application Android.
+      // Le geste système permet toujours de la faire réapparaître temporairement.
+      ['expo-navigation-bar', { hidden: true }],
       // Ninja 1.10 (CMake 3.22.1) échoue sur les chemins C++ longs sous Windows.
       // CMake récent uniquement sur Windows : ne pas imposer cette version aux builds Linux.
       ['expo-build-properties', { android: isWindows ? { cmakeVersion: '3.31.6' } : {} }],
