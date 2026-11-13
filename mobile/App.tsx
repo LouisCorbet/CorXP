@@ -1,182 +1,259 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { initializeDatabase } from './src/data/database';
-import { EXERCISES, type Exercise } from './src/domain/exercises';
-import { MUSCLE_REFERENCE_KG, progressFromTotalXp, xpToNextLevel } from './src/domain/musculation';
+import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
+import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
+import { progressFromTotalXp, MUSCLE_REFERENCE_KG, type Skill } from './src/domain/musculation';
+import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry } from './src/data/activityStore';
+import ProgressWidget from './src/widgets/ProgressWidget';
+import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
+import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor } from './src/components/Art';
+import { EntryScreen } from './src/components/EntryScreen';
 
-type Screen = 'home' | 'profile' | 'domain' | 'exercises' | 'achievements' | 'stats' | 'entry';
-type Theme = 'dark' | 'earth';
-type Palette = { bg:string; card:string; raised:string; text:string; muted:string; accent:string; line:string };
-const palettes: Record<Theme, Palette> = {
-  dark: { bg:'#101322',card:'#1E2338',raised:'#30374F',text:'#F3F0FF',muted:'#B6BAD2',accent:'#B6A4FF',line:'#3B425A' },
-  earth: { bg:'#F3EBDD',card:'#FFF9EF',raised:'#E8D9C6',text:'#342E27',muted:'#7D7366',accent:'#B45E43',line:'#D8C9B6' }
-};
-const ACHIEVEMENTS = [
-  {id:'first',title:'Premier pas',requirement:'Valider sa première saisie',reward:100},
-  {id:'sessions-10',title:'Assiduité de bronze',requirement:'10 jours de pratique',reward:250},
-  {id:'sessions-50',title:'Assiduité d’argent',requirement:'50 jours de pratique',reward:800},
-  {id:'sessions-250',title:'Assiduité d’or',requirement:'250 jours de pratique',reward:3000},
-  {id:'bench-75',title:'Pectoraux de platine',requirement:'75 kg au développé couché barre',reward:500},
-  {id:'bench-120',title:'Pectoraux de rubis',requirement:'120 kg au développé couché barre',reward:2000},
-  {id:'bench-160',title:'Pectoraux de diamant',requirement:'160 kg au développé couché barre',reward:6000},
-  {id:'squat-220',title:'Jambes de diamant',requirement:'220 kg au squat barre',reward:6000},
-  {id:'volume-million',title:'Saphir du million',requirement:'1 000 000 kg de volume cumulé',reward:8000}
-];
-const zones: Record<string, string[]> = {
-  'Haut': ['pectoraux','epaules','dorsaux','trapezes','biceps','triceps','avant_bras'],
-  'Tronc': ['abdominaux','obliques','lombaires'],
-  'Bas': ['quadriceps','ischio_jambiers','fessiers','adducteurs','mollets'],
-  'Cardio': ['cardio']
-};
-const display = (s:string) => s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
-const fmt = (n:number) => Math.round(n).toLocaleString('fr-FR');
-
-export default function App() {
-  const [screen,setScreen] = useState<Screen>('home');
-  const [theme,setTheme] = useState<Theme>('dark');
-  const [name,setName] = useState('');
-  const [weight,setWeight] = useState('70');
-  const [avatar,setAvatar] = useState('◆');
-  const [selected,setSelected] = useState<Exercise|null>(null);
-  const [showInfo,setShowInfo] = useState(false);
-  const [zone,setZone] = useState('');
-  const [muscle,setMuscle] = useState('');
-  const [domainXp,setDomainXp] = useState(0);
-  const [skillXp,setSkillXp] = useState<Record<string,number>>({});
-  const [dbReady,setDbReady] = useState(false);
-  const p = palettes[theme];
-  const domainProgress = useMemo(()=>progressFromTotalXp(domainXp),[domainXp]);
-  useEffect(()=>{
-    try {
-      const db=initializeDatabase();
-      db.execSync('CREATE TABLE IF NOT EXISTS profile_settings (key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL)');
-      const settings=db.getAllSync<{key:string;value:string}>('SELECT key,value FROM profile_settings');
-      const find=(key:string)=>settings.find(x=>x.key===key)?.value;
-      setName(find('name')??''); setWeight(find('weight')??'70');
-      setAvatar(find('avatar')??'◆'); setTheme(find('theme')==='earth'?'earth':'dark');
-      setDbReady(true);
-    } catch(error) { console.error('CorXP profile initialization',error); }
-  },[]);
-  const saveProfile=(next:{ name?:string;weight?:string;avatar?:string;theme?:Theme })=>{
-    if (!dbReady) return;
-    const db=initializeDatabase();
-    for(const [key,value] of Object.entries(next)) db.runSync('INSERT OR REPLACE INTO profile_settings(key,value) VALUES (?,?)',[key,value]);
-  };
-  const button=(label:string,onPress:()=>void,primary=false)=>(
-    <Pressable onPress={onPress} style={{paddingHorizontal:15,paddingVertical:12,borderRadius:12,backgroundColor:primary?p.accent:p.raised,marginRight:6,marginBottom:7}}>
-      <Text style={{color:primary?p.bg:p.text,fontWeight:'700'}}>{label}</Text>
-    </Pressable>
-  );
-  const tile=(title:string,detail:string,onPress:()=>void,mark='◈')=>(
-    <Pressable onPress={onPress} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:18,padding:16,marginBottom:10,flexDirection:'row',gap:14,alignItems:'center'}}>
-      <Text style={{color:p.accent,fontSize:31}}>{mark}</Text>
-      <View style={{flex:1}}><Text style={{color:p.text,fontSize:17,fontWeight:'800'}}>{title}</Text><Text style={{color:p.muted,marginTop:4}}>{detail}</Text></View>
-      <Text style={{color:p.accent,fontSize:20}}>›</Text>
-    </Pressable>
-  );
-  const title=(text:string,subtitle?:string)=><View style={{marginBottom:17}}><Text style={{fontSize:29,fontWeight:'900',color:p.text}}>{text}</Text>{subtitle?<Text style={{color:p.muted,marginTop:5}}>{subtitle}</Text>:null}</View>;
-  const go=(next:Screen)=>{setScreen(next);setZone('');setMuscle('');};
-  const section=(text:string)=><Text style={{color:p.text,fontSize:18,fontWeight:'800',marginVertical:12}}>{text}</Text>;
-  const progress=(xp:number)=>{
-    const level=progressFromTotalXp(xp);
-    return <View style={{marginTop:8}}>
-      <View style={{height:8,backgroundColor:p.raised,borderRadius:9,overflow:'hidden'}}><View style={{width:`${Math.min(100,100*level.earnedInLevel/level.requiredForNext)}%`,height:'100%',backgroundColor:p.accent}}/></View>
-      <Text style={{color:p.muted,fontSize:12,marginTop:6}}>{fmt(level.earnedInLevel)} / {fmt(level.requiredForNext)} XP · reste {fmt(level.requiredForNext-level.earnedInLevel)} XP</Text>
-    </View>;
-  const explorer=(onSelect:(ex:Exercise)=>void)=>{
-    if(!zone)return <View style={{flexDirection:'row',flexWrap:'wrap'}}>{Object.keys(zones).map(z=><View key={z}>{button(z,()=>setZone(z))}</View>)}</View>;
-    if(!muscle)return <View><View style={{flexDirection:'row',flexWrap:'wrap'}}>{zones[zone].map(m=><View key={m}>{button(display(m),()=>setMuscle(m))}</View>)}</View>{button('← Zones',()=>setZone(''))}</View>;
-    const exercises=EXERCISES.filter(e=>e.dominant===muscle);
-    return <View>{exercises.map(ex=>tile(ex.name,ex.kind==='cardio'?'Durée et intensité':ex.kind==='timed'?'Durée':ex.kind==='bodyweight'?'Poids du corps':'Charge et répétitions',()=>onSelect(ex),'▧'))}{button('← Groupes',()=>setMuscle(''))}</View>;
-  };
-  return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
-    <StatusBar style={theme==='dark'?'light':'dark'}/>
-    <View style={{paddingHorizontal:18,paddingTop:15,paddingBottom:9,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-      <Pressable onPress={()=>go('home')}><Text style={{fontSize:23,color:p.text,fontWeight:'900'}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
-      <Pressable onPress={()=>go('profile')}><Text style={{color:p.accent,fontSize:25}}>{avatar}</Text></Pressable>
+type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard';
+const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
+const dateLabel=(date:string)=>date.split('-').reverse().join('/');
+const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
+const skills:Skill[]=[...Object.keys(MUSCLE_REFERENCE_KG) as Skill[],'cardio'];
+function Progress({xp,p}:{xp:number;p:UiPalette}){
+  const value=progressFromTotalXp(xp),percent=100*value.earnedInLevel/value.requiredForNext;
+  return <View style={{marginTop:8}}>
+    <View style={{height:10,backgroundColor:p.raised,borderRadius:8,overflow:'hidden'}}><View style={{height:'100%',width:`${percent}%`,backgroundColor:p.accent,borderRadius:8}}/></View>
+    <Text style={{color:p.muted,marginTop:7,fontSize:12}}>{fmt(value.earnedInLevel)} / {fmt(value.requiredForNext)} XP · {fmt(value.requiredForNext-value.earnedInLevel)} restantes</Text>
+  </View>;
+}
+function Card({children,p}:{children:React.ReactNode;p:UiPalette}){
+  return <View style={{borderWidth:1,borderColor:p.line,backgroundColor:p.card,borderRadius:17,padding:15,marginBottom:12}}>{children}</View>;
+}
+function Heading({text,sub,p}:{text:string;sub?:string;p:UiPalette}){
+  return <View style={{marginBottom:20}}><Text style={{color:p.text,fontSize:27,fontWeight:'900'}}>{text}</Text>{sub?<Text style={{color:p.muted,marginTop:5}}>{sub}</Text>:null}</View>;
+}
+function LinkCard({name,sub,p,onPress,mark}:{name:string;sub:string;p:UiPalette;onPress:()=>void;mark?:React.ReactNode}){
+  return <Pressable onPress={onPress} accessibilityRole="button" style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:17,padding:14,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
+    <View style={{width:48,alignItems:'center'}}>{mark??<Text style={{color:p.accent,fontSize:30}}>◈</Text>}</View>
+    <View style={{flex:1}}><Text style={{color:p.text,fontWeight:'800',fontSize:16}}>{name}</Text><Text style={{color:p.muted,fontSize:12,marginTop:3}}>{sub}</Text></View>
+    <Text style={{color:p.accent,fontSize:21}}>›</Text>
+  </Pressable>;
+}
+function ModalFrame({children,visible,onClose,p}:{children:React.ReactNode;visible:boolean;onClose:()=>void;p:UiPalette}){
+  return <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
+    <View style={{flex:1,backgroundColor:'#000A',justifyContent:'center',padding:16}}>
+      <View style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:22,maxHeight:'88%',padding:18}}>
+        <ScrollView>{children}</ScrollView>
+        <Action p={p} label="Fermer" onPress={onClose}/>
+      </View>
     </View>
-    <ScrollView style={{flex:1}} contentContainerStyle={{padding:18,paddingBottom:105}}>
-      {screen!=='home'&&button('← Retour',()=>go(screen==='profile'||screen==='domain'?'home':'domain'))}
-      {screen==='home'&&<View>
-        {title('Mes domaines','La vie est un RPG.')}
-        {tile('Musculation',`Niveau ${domainProgress.level} · ${fmt(domainXp)} XP au total`,()=>go('domain'),'◉')}
-        {progress(domainXp)}
-      </View>}
-      {screen==='profile'&&<View>
-        {title('Mon profil','Préférences locales')}
-        {section('Nom')}
-        <TextInput value={name} onChangeText={setName} onBlur={()=>saveProfile({name})} placeholder="Votre nom" placeholderTextColor={p.muted} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,color:p.text,padding:14,borderRadius:12}}/>
-        {section('Poids du corps (kg)')}
-        <TextInput value={weight} onChangeText={setWeight} onBlur={()=>saveProfile({weight})} keyboardType="decimal-pad" placeholder="70" placeholderTextColor={p.muted} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,color:p.text,padding:14,borderRadius:12}}/>
-        {section('Avatar')}
-        <View style={{flexDirection:'row'}}>{['◆','◈','⬡','✦'].map(a=><View key={a}>{button(a,()=>{setAvatar(a);saveProfile({avatar:a})},a===avatar)}</View>)}</View>
-        {section('Apparence')}
-        <View style={{flexDirection:'row',flexWrap:'wrap'}}>{button('Sombre RPG',()=>{setTheme('dark');saveProfile({theme:'dark'})},theme==='dark')}{button('Clair organique',()=>{setTheme('earth');saveProfile({theme:'earth'})},theme==='earth')}</View>
-      </View>}
-      {screen==='domain'&&<View>
-        {title('◉ Musculation','Domaine · progression globale')}
-        <View style={{padding:17,backgroundColor:p.card,borderRadius:17,borderColor:p.line,borderWidth:1}}>
-          <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-            <Text style={{fontSize:26,color:p.text,fontWeight:'800'}}>Niveau {domainProgress.level}</Text>
-            {button('ⓘ',()=>setShowInfo(true))}
+  </Modal>;
+}
+function AchievementList({p,summary}:{p:UiPalette;summary:Summary}){
+  const unlocked=new Map(summary.unlocks.map(u=>[u.id,u]));
+  const sorted=[...ACHIEVEMENTS].sort((a,b)=>Number(!!unlocked.get(b.id))-Number(!!unlocked.get(a.id)));
+  return <View>{sorted.map(a=>{
+    const win=unlocked.get(a.id);
+    return <Card p={p} key={a.id}><View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+      <AchievementArt tier={a.tier} locked={!win} size={66}/>
+      <View style={{flex:1}}>
+        <Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{a.title} {win?'✓':'🔒'}</Text>
+        <Text style={{color:p.muted,fontSize:13,marginTop:4}}>{a.description}</Text>
+        <Text style={{color:p.accent,fontWeight:'700',marginTop:5}}>+{fmt(a.rewardXp)} XP domaine</Text>
+        {win?<Text style={{color:p.muted,fontSize:12}}>Obtenu le {dateLabel(win.at.slice(0,10))}</Text>:null}
+      </View>
+    </View></Card>;
+  })}</View>;
+}
+function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
+  const [mode,setMode]=useState<'list'|'pie'>('list');
+  const pieTotal=skills.reduce((n,m)=>n+(summary.skills[m]??0),0);
+  const pie=Object.fromEntries(skills.map(m=>[m,pieTotal?100*(summary.skills[m]??0)/pieTotal:0]));
+  return <View>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:13,flexWrap:'wrap'}}>
+      <Text style={{color:p.text,fontSize:20,fontWeight:'900'}}>Compétences</Text>
+      <View style={{flexDirection:'row'}}><Action p={p} small label="Liste" accent={mode==='list'} onPress={()=>setMode('list')}/><Action p={p} small label="Camembert" accent={mode==='pie'} onPress={()=>setMode('pie')}/></View>
+    </View>
+    {mode==='list'?skills.map(skill=>{
+      const value=summary.skills[skill]??0,level=progressFromTotalXp(value);
+      return <View key={skill} style={{marginBottom:17}}>
+        <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:p.text,fontWeight:'700'}}>{titleCase(skill)}</Text><Text style={{color:p.accent,fontWeight:'800'}}>Niv. {level.level}</Text></View>
+        <Progress xp={value} p={p}/>
+      </View>;
+    }):<Card p={p}>
+      <View style={{alignItems:'center',padding:12}}><MusclePie parts={pie} size={224} ink={p.text} background={p.card}/></View>
+      <Text style={{color:p.muted,textAlign:'center',fontSize:12,marginBottom:10}}>Répartition des XP cumulées par compétence</Text>
+      {skills.filter(s=>(summary.skills[s]??0)>0).map((skill,index)=><View key={skill} style={{flexDirection:'row',alignItems:'center',marginBottom:8,gap:8}}>
+        <View style={{width:11,height:11,backgroundColor:artColor(index),borderRadius:3}}/>
+        <Text style={{color:p.text,flex:1}}>{titleCase(skill)}</Text><Text style={{color:p.muted}}>{fmt(summary.skills[skill]??0)} XP</Text>
+      </View>)}
+      {pieTotal===0?<Text style={{color:p.muted,textAlign:'center'}}>Pas encore de données.</Text>:null}
+    </Card>}
+  </View>;
+}
+function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;onSession:(session:DaySession)=>void}){
+  const [tab,setTab]=useState<'sessions'|'records'>('sessions'),[filter,setFilter]=useState<Exercise|null>(null),[reps,setReps]=useState<number|null>(null),[picker,setPicker]=useState(false);
+  const sessions=groupSessions(summary);
+  const records=summary.records.filter(r=>(!filter||r.exerciseId===filter.id)&&(reps===null||r.reps===reps)).sort((a,b)=>a.exerciseId.localeCompare(b.exerciseId)||a.reps-b.reps);
+  const repOptions=[...new Set(summary.records.filter(r=>!filter||r.exerciseId===filter.id).map(r=>r.reps))].sort((a,b)=>a-b);
+  return <View>
+    <View style={{flexDirection:'row',marginBottom:18}}><Action p={p} label="Mes séances" accent={tab==='sessions'} onPress={()=>setTab('sessions')}/><Action p={p} label="Mes perfs" accent={tab==='records'} onPress={()=>setTab('records')}/></View>
+    {tab==='sessions'?(sessions.length?sessions.map(session=><LinkCard key={session.day} p={p} name={dateLabel(session.day)}
+      sub={`${session.entries.length} saisie(s) · ${session.exercises} exercices · ${fmt(session.xp)} XP`}
+      onPress={()=>onSession(session)} mark={<Text style={{fontSize:29,color:p.accent}}>▤</Text>}/>):<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>):<View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',marginBottom:10}}>
+        <Action p={p} label={filter?filter.name:'Tous les exercices'} onPress={()=>setPicker(v=>!v)}/>
+        {filter?<Action p={p} label="× Effacer" small onPress={()=>{setFilter(null);setReps(null)}}/>:null}
+      </View>
+      {picker?<Card p={p}><ExercisePicker p={p} onChoose={ex=>{setFilter(ex);setReps(null);setPicker(false)}}/></Card>:null}
+      <Text style={{color:p.muted,fontWeight:'700'}}>Nombre de répétitions</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingVertical:6}}>
+        <Action p={p} small label="Toutes" accent={reps===null} onPress={()=>setReps(null)}/>
+        {repOptions.map(n=><Action key={n} p={p} small label={String(n)} accent={reps===n} onPress={()=>setReps(n)}/>)}
+      </ScrollView>
+      {records.length?records.map(r=><Card p={p} key={`${r.exerciseId}-${r.reps}`}>
+        <Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{getExercise(r.exerciseId)?.name??r.exerciseId}</Text>
+        <Text style={{color:p.accent,marginTop:6,fontSize:20,fontWeight:'800'}}>{fmt(r.weightKg)} kg × {r.reps} reps</Text>
+        <Text style={{color:p.muted,marginTop:4}}>Record du {dateLabel(r.date)}</Text>
+      </Card>):<Text style={{color:p.muted}}>Aucune performance pour ces filtres.</Text>}
+    </View>}
+  </View>;
+}
+
+export default function App(){
+  const [screen,setScreen]=useState<Screen>('home'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
+  const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
+  const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
+  const [nameDraft,setNameDraft]=useState(''),[weightDraft,setWeightDraft]=useState('70');
+  const p=PALETTES[profile.theme];
+  const summary=useMemo(()=>calculateSummary(entries),[entries]);
+  const progress=progressFromTotalXp(summary.domainXp);
+  const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
+  useEffect(()=>{
+    try{
+      ensureActivitySchema();
+      const loaded=loadProfile();
+      setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
+      setEntries(listEntries());setReady(true);
+    }catch(e){console.error('CorXP startup',e);setError(String(e));}
+  },[]);
+  useEffect(()=>{if(ready)ProgressWidget.updateSnapshot({level:progress.level,totalXp:summary.domainXp})},[summary.domainXp,progress.level,ready]);
+  const updateProfile=(next:StoredProfile)=>{
+    try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
+  };
+  const go=(s:Screen)=>setScreen(s);
+  const saveEntry=(entry:ActivityEntry)=>{
+    const next=[...entries,entry];
+    calculateSummary(next); // Validation complète avant la transaction de sauvegarde.
+    storeEntry(entry);
+    setEntries(next);
+    go('domain');
+  };
+  const closeModal=()=>{setInfo(false);setExerciseInfo(null);setSessionInfo(null)};
+  const section=(text:string)=><Text style={{color:p.text,fontSize:20,fontWeight:'900',marginTop:14,marginBottom:10}}>{text}</Text>;
+  if(error)return <SafeAreaView style={{flex:1,backgroundColor:p.bg,padding:28}}><Text style={{color:p.text,fontSize:22}}>Erreur de démarrage CorXP</Text><Text style={{color:p.muted}}>{error}</Text></SafeAreaView>;
+  return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
+    <StatusBar style={profile.theme==='dark'?'light':'dark'}/>
+    <View style={{paddingHorizontal:20,paddingTop:12,paddingBottom:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:p.line}}>
+      <Pressable accessibilityLabel="Accueil" onPress={()=>go('home')}><Text style={{color:p.text,fontWeight:'900',fontSize:24}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
+      <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.raised,width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:p.accent}}>{profile.avatar}</Text></Pressable>
+    </View>
+    <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
+      {screen!=='home'?<View style={{alignItems:'flex-start',marginBottom:12}}><Action p={p} small label="← Retour" onPress={()=>go(screen==='profile'||screen==='domain'?'home':'domain')}/></View>:null}
+      {screen==='home'?<View>
+        <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:'La vie est un RPG.'}/>
+        <Pressable onPress={()=>go('domain')} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5}}>
+          <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
+            <DomainArt size={92} accent={p.accent} ink={p.text}/>
+            <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Musculation</Text>
+              <Text style={{color:p.accent,fontWeight:'800',fontSize:17}}>Niveau {progress.level}</Text>
+              <Text style={{color:p.muted,fontSize:12}}>{fmt(summary.domainXp)} XP cumulées</Text>
+            </View>
+            <Text style={{color:p.accent,fontSize:25}}>›</Text>
           </View>
-          {progress(domainXp)}
-        </View>
-        {section('Explorer')}
-        {tile('Saisir une activité','Ajouter exercices, séries ou cardio',()=>go('entry'),'＋')}
-        {tile('Mes séances et performances','Historique et records',()=>go('stats'),'▤')}
-        {tile('Bibliothèque d’exercices',`${EXERCISES.length} exercices disponibles`,()=>go('exercises'),'▧')}
-        {tile('Succès','Récompenses et objectifs',()=>go('achievements'),'◇')}
-        {section('Compétences')}
-        {([...Object.keys(MUSCLE_REFERENCE_KG),'cardio']).map(skill=><View key={skill} style={{marginBottom:14}}>
-          <Text style={{color:p.text,fontWeight:'700'}}>{display(skill)} · niv. {progressFromTotalXp(skillXp[skill]??0).level}</Text>
-          {progress(skillXp[skill]??0)}
-        </View>)}
-      </View>}
-      {screen==='exercises'&&<View>{title('Exercices','Choisir une zone puis un muscle dominant')}{explorer(setSelected)}</View>}
-      {screen==='achievements'&&<View>
-        {title('Succès', 'Objectifs verrouillés et récompenses en XP de domaine')}
-        {ACHIEVEMENTS.map(a=>tile('◇ '+a.title,`${a.requirement} · +${a.reward} XP de domaine`,()=>{},'◇'))}
-        <Text style={{color:p.muted,fontSize:12}}>Déblocage automatique à connecter aux saisies enregistrées.</Text>
-      </View>}
-      {screen==='stats'&&<View>
-        {title('Mes séances et mes perfs')}
-        {section('Mes séances')}
-        <Text style={{color:p.muted}}>Les saisies du même jour seront regroupées ici après activation de la persistance des activités.</Text>
-        {section('Mes perfs')}
-        <Text style={{color:p.muted}}>Records par exercice, nombre de répétitions et date à connecter aux séries enregistrées.</Text>
-      </View>}
-      {screen==='entry'&&<View>
-        {title('Nouvelle saisie','Une saisie n’est pas nécessairement une séance entière.')}
-        {section('Ajouter un exercice')}
-        {explorer(ex=>{setSelected(ex);})}
-        <Text style={{color:p.muted,marginTop:12}}>La création des séries et la validation transactionnelle seront ajoutées dans la prochaine étape. Aucune XP fictive n’est attribuée.</Text>
-      </View>}
-    </ScrollView>
-    {screen==='domain'&&<Pressable onPress={()=>go('entry')} style={{position:'absolute',right:22,bottom:24,backgroundColor:p.accent,borderRadius:26,paddingHorizontal:24,paddingVertical:16}}>
-      <Text style={{fontWeight:'900',color:p.bg,fontSize:17}}>＋ Saisie</Text>
-    </Pressable>}
-    <Modal transparent visible={!!selected||showInfo} animationType="fade" onRequestClose={()=>{setSelected(null);setShowInfo(false)}}>
-      <Pressable onPress={()=>{setSelected(null);setShowInfo(false)}} style={{flex:1,backgroundColor:'#0009',justifyContent:'center',padding:24}}>
-        <Pressable onPress={()=>{}} style={{backgroundColor:p.card,borderRadius:21,padding:22,maxHeight:'85%'}}>
-          <ScrollView>
-            <Text style={{color:p.text,fontSize:22,fontWeight:'800',marginBottom:12}}>{showInfo?'Comment fonctionne Musculation ?':selected?.name}</Text>
-            {showInfo?<Text style={{color:p.text,lineHeight:23}}>La pratique ajoute des XP au domaine et à ses compétences. Les contributions de chaque exercice sont pondérées par une force musculaire de référence. Une saisie peut contenir plusieurs exercices ; plusieurs saisies d’un même jour forment une seule séance dans l’historique. Les succès offrent un bonus d’XP au domaine.</Text>:
-              <View>
-                <Text style={{fontSize:48,textAlign:'center',color:p.accent,marginBottom:8}}>▧</Text>
-                <Text style={{color:p.muted,marginBottom:16}}>{selected?.description}</Text>
-                {Object.entries(selected?.contributions??{}).map(([skill,percentage])=><View key={skill} style={{marginBottom:12}}>
-                  <Text style={{color:p.text}}>{display(skill)} — {percentage} %</Text>
-                  <View style={{backgroundColor:p.raised,height:8,borderRadius:5,marginTop:5}}><View style={{width:`${percentage}%`,height:8,backgroundColor:p.accent,borderRadius:5}}/></View>
-                </View>)}
-                <Text style={{color:p.muted,fontSize:12}}>Répartition schématique ; camembert illustré à intégrer.</Text>
-              </View>
-            }
-            <View style={{marginTop:18}}>{button('Fermer',()=>{setSelected(null);setShowInfo(false)},true)}</View>
-          </ScrollView>
+          <Progress xp={summary.domainXp} p={p}/>
         </Pressable>
-      </Pressable>
-    </Modal>
+      </View>:null}
+      {screen==='profile'?<View>
+        <Heading p={p} text="Mon profil" sub="Personnalisation et données locales"/>
+        {section('Nom')}
+        <TextInput value={nameDraft} onChangeText={setNameDraft} placeholder="Votre nom" placeholderTextColor={p.muted}
+          style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,padding:14,borderRadius:12}}/>
+        {section('Poids corporel (kg)')}
+        <TextInput value={weightDraft} onChangeText={setWeightDraft} keyboardType="decimal-pad" placeholder="70"
+          placeholderTextColor={p.muted} style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,padding:14,borderRadius:12}}/>
+        <Action p={p} label="Enregistrer mon profil" accent onPress={()=>{
+          const weight=Number(weightDraft.replace(',','.'));
+          if(!Number.isFinite(weight)||weight<=0){Alert.alert('Poids invalide');return;}
+          updateProfile({...profile,name:nameDraft,weightKg:weight});
+        }}/>
+        {section('Avatar')}
+        <View style={{flexDirection:'row',flexWrap:'wrap'}}>{['◆','◈','⬡','✦','◎','★'].map(a=><Action key={a} p={p} label={a} accent={a===profile.avatar} onPress={()=>updateProfile({...profile,avatar:a})}/>)}</View>
+        {section('Thème')}
+        <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+          <Action p={p} accent={profile.theme==='dark'} label="Dark RPG" onPress={()=>updateProfile({...profile,theme:'dark'})}/>
+          <Action p={p} accent={profile.theme==='earth'} label="Light organique" onPress={()=>updateProfile({...profile,theme:'earth'})}/>
+        </View>
+        <Card p={p}><Text style={{color:p.muted}}>Beige, terracotta et vert pour le thème clair ; violet bleuté sur fond sombre pour le thème RPG.</Text></Card>
+      </View>:null}
+      {screen==='domain'?<View>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+          <Heading p={p} text="Musculation" sub="Progression du domaine"/>
+          <Action p={p} label="ⓘ" small onPress={()=>setInfo(true)}/>
+        </View>
+        <Card p={p}><View style={{flexDirection:'row',alignItems:'center',gap:14}}>
+          <DomainArt size={80} accent={p.accent} ink={p.text}/>
+          <View style={{flex:1}}><Text style={{color:p.text,fontSize:23,fontWeight:'900'}}>Niveau {progress.level}</Text>
+            <Text style={{color:p.muted}}>{fmt(summary.domainXp)} XP au total</Text></View>
+        </View><Progress xp={summary.domainXp} p={p}/></Card>
+        <LinkCard p={p} name="Mes séances & performances" sub={`${groupSessions(summary).length} jours enregistrés · records et statistiques`} onPress={()=>go('dashboard')}/>
+        <LinkCard p={p} name="Succès" sub={`${summary.unlocks.length} / ${ACHIEVEMENTS.length} débloqués · récompenses XP`} onPress={()=>go('achievements')} mark={<AchievementArt size={49} tier="or"/>}/>
+        <LinkCard p={p} name="Exercices disponibles" sub={`${EXERCISES.length} exercices illustrés`} onPress={()=>go('exercises')}/>
+        <DomainSkills p={p} summary={summary}/>
+      </View>:null}
+      {screen==='entry'?<EntryScreen p={p} previous={entries} favorites={profile.favorites} recents={recents}
+        bodyweightKg={profile.weightKg} onCommit={saveEntry} onCancel={()=>go('domain')}
+        onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>:null}
+      {screen==='exercises'?<View>
+        <Heading p={p} text="Bibliothèque" sub={`${EXERCISES.length} exercices · muscles dominants`}/>
+        <ExercisePicker p={p} favorites={profile.favorites} recent={recents} onChoose={setExerciseInfo} onInfo={setExerciseInfo}/>
+      </View>:null}
+      {screen==='achievements'?<View><Heading p={p} text="Succès" sub={`${summary.unlocks.length} débloqués sur ${ACHIEVEMENTS.length} · XP offertes au domaine uniquement`}/><AchievementList p={p} summary={summary}/></View>:null}
+      {screen==='dashboard'?<View>
+        <Heading p={p} text="Mon activité" sub={`${entries.length} saisies · ${fmt(summary.totalVolumeKg)} kg cumulés · ${fmt(summary.totalCardioMinutes)} min de cardio`}/>
+        <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
+      </View>:null}
+    </ScrollView>
+    {screen==='domain'?<Pressable onPress={()=>go('entry')} style={{position:'absolute',bottom:23,right:19,backgroundColor:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5}}>
+      <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
+    </Pressable>:null}
+    <ModalFrame visible={info} onClose={closeModal} p={p}>
+      <Heading text="Comment ça marche ?" p={p}/>
+      <Text style={{color:p.text,lineHeight:24}}>Une saisie peut contenir autant d'exercices et de séries que souhaité. Plusieurs saisies réalisées le même jour forment une séance dans l’historique.\n\nPour les exercices de force, la charge et les répétitions produisent des XP réparties selon les muscles sollicités, pondérées par nos références musculaires et divisées par 100. Les exercices cardio utilisent la durée et une intensité (50, 100 ou 150 XP/min), avec un partage Cardio/muscles. Les gains de compétences ont leur propre niveau.\n\nLes succès débloqués ajoutent une récompense d’XP au domaine uniquement. Toute la progression est recalculable à partir de l'historique.</Text>
+    </ModalFrame>
+    <ModalFrame visible={!!exerciseInfo} onClose={closeModal} p={p}>
+      {exerciseInfo?<View>
+        <Heading p={p} text={exerciseInfo.name} sub={`Muscle dominant : ${titleCase(exerciseInfo.dominant)}`}/>
+        <View style={{alignItems:'center'}}><ExerciseArt size={145} id={exerciseInfo.id} label={exerciseInfo.name} kind={exerciseInfo.kind} accent={p.accent} ink={p.text}/></View>
+        <Text style={{color:p.text,marginVertical:14,lineHeight:21}}>{exerciseInfo.description}</Text>
+        <Text style={{color:p.text,fontWeight:'800',fontSize:17,marginTop:6}}>Répartition de l'effort</Text>
+        <View style={{alignItems:'center'}}><MusclePie parts={exerciseInfo.contributions} size={206} ink={p.text} background={p.card}/></View>
+        {Object.entries(exerciseInfo.contributions).map(([skill,v],i)=><View key={skill} style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+          <Text style={{color:p.text}}><Text style={{color:artColor(i)}}>● </Text>{titleCase(skill)}</Text><Text style={{color:p.accent,fontWeight:'800'}}>{v}%</Text>
+        </View>)}
+        <Text style={{color:p.muted,marginTop:14,fontSize:12}}>Répartition schématique de gameplay. Type de saisie : {exerciseInfo.kind==='cardio'?'durée + intensité':exerciseInfo.kind==='timed'?'durée':exerciseInfo.kind==='bodyweight'?'répétitions + lest':'répétitions + charge'}.</Text>
+      </View>:null}
+    </ModalFrame>
+    <ModalFrame visible={!!sessionInfo} onClose={closeModal} p={p}>
+      {sessionInfo?<View>
+        <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`} sub={`${sessionInfo.entries.length} saisie(s) · ${sessionInfo.exercises} exercices · ${sessionInfo.sets} séries`}/>
+        <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
+        {sessionInfo.entries.map((entry,i)=><View key={entry.id}>
+          {section(`Saisie ${i+1} · ${entry.createdAt.slice(11,16)} UTC`)}
+          {entry.items.map(item=><Card p={p} key={item.id}>
+            <Text style={{color:p.text,fontWeight:'800',fontSize:16,marginBottom:8}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
+            {item.sets.map((set,index)=><Text key={set.id} style={{color:p.muted,marginBottom:4}}>
+              #{index+1} · {isTimedSet(set)?`${fmt(set.seconds/60)} min${set.intensity?' · '+({low:'basse',medium:'moyenne',high:'haute'}[set.intensity]):''}`:`${set.reps} reps × ${fmt(set.weightKg)} kg`}
+            </Text>)}
+          </Card>)}
+        </View>)}
+      </View>:null}
+    </ModalFrame>
   </SafeAreaView>;
 }
