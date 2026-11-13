@@ -35,27 +35,32 @@ function NumericPad({edit,onClose,p}:{edit:NumericEdit|null;onClose:()=>void;p:U
   </Modal>;
 }
 function RestTimer({p}:{p:UiPalette}){
-  const [remaining,setRemaining]=useState(60),[running,setRunning]=useState(false);
-  const stamp=useRef<number|null>(null);
+  const [remaining,setRemaining]=useState(0);
+  const deadline=useRef<number|null>(null);
+  // Heure de fin absolue : le compte à rebours reste juste quand l'app passe en arrière-plan.
   useEffect(()=>{
-    if(!running){stamp.current=null;return;}
-    stamp.current=Date.now();
     const interval=setInterval(()=>{
-      const now=Date.now(),elapsed=Math.floor((now-(stamp.current??now))/1000);
-      if(elapsed>0){
-        stamp.current=now;
-        setRemaining(old=>Math.max(0,old-elapsed));
-      }
-    },500);
+      if(deadline.current===null)return;
+      const seconds=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));
+      setRemaining(seconds);
+      if(seconds===0)deadline.current=null;
+    },250);
     return ()=>clearInterval(interval);
-  },[running]);
-  useEffect(()=>{if(remaining===0)setRunning(false)},[remaining]);
+  },[]);
+  const addSeconds=(seconds:number)=>{
+    const now=Date.now();
+    deadline.current=Math.max(now,deadline.current??now)+seconds*1000;
+    setRemaining(Math.ceil((deadline.current-now)/1000));
+  };
+  const reset=()=>{deadline.current=null;setRemaining(0)};
   const fmt=`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
-  return <View style={{backgroundColor:p.card,padding:8,borderRadius:12,borderColor:p.line,borderWidth:1,flexDirection:'row',alignItems:'center',flexWrap:'wrap',justifyContent:'space-between'}}>
-    <Text style={{color:p.accent,fontSize:19,fontWeight:'900',marginHorizontal:6}}>{fmt}</Text>
-    {[1,2,3].map(n=><Action key={n} p={p} label={`${n}m`} small onPress={()=>{setRemaining(n*60);setRunning(false)}}/>)}
-    <Action p={p} label={running?'Ⅱ':'▶'} small onPress={()=>setRunning(!running&&remaining>0)}/>
-    <Action p={p} label="↺" small onPress={()=>{setRunning(false);setRemaining(60)}}/>
+  return <View style={{backgroundColor:p.card,padding:9,borderRadius:12,borderColor:p.line,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+    <Text style={{color:p.accent,fontSize:20,fontWeight:'900',marginHorizontal:5}}>{fmt}</Text>
+    <View style={{flexDirection:'row',alignItems:'center'}}>
+      <Action p={p} label="+1 min" small onPress={()=>addSeconds(60)}/>
+      <Action p={p} label="+30 s" small onPress={()=>addSeconds(30)}/>
+      <Action p={p} label="Reset" small onPress={reset}/>
+    </View>
   </View>;
 }
 export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents,editing}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[];editing?:ActivityEntry|null}){
