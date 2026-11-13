@@ -187,3 +187,37 @@ Configurer le reverse proxy existant selon [docs/SERVER.md](docs/SERVER.md). Les
 - [Décisions produit](docs/PRODUCT.md)
 
 **État de validation :** les scripts de build Android et de publication n'ont pas encore été exécutés de bout en bout dans un environnement Windows réel.
+
+## Application Musculation V1
+
+La branche d'intégration `feat/corxp-v1-integration` contient une première application fonctionnelle en local :
+
+- Accueil illustré, domaine Musculation, 16 compétences (15 muscles + cardio), courbe de niveaux illimités (`k=2.627`).
+- Profil avec poids, nom, avatar et thèmes Dark RPG / Light organique, sauvegardés en SQLite.
+- Catalogue de plus de 75 exercices, fiches illustrées en SVG, consignes et répartitions musculaires ; choix par zone, muscle dominant, recherche, favoris et récents.
+- Saisie multi-exercices avec séries répétées, boutons +/- et pavé numérique dédié, récupération 1/2/3 min, poids du corps, durées et intensité cardio. Bouton « Valider la saisie ».
+- Historique regroupant **toutes les saisies du même jour local** en séance, détail en modale, records par nombre exact de répétitions et durée.
+- Succès progressifs (métaux et pierres), déblocage automatique et bonus d'XP **au domaine uniquement** ; moteur de XP déterministe, réévalué à partir des données brutes.
+- SQLite exclusivement locale. La somme des XP de compétences peut différer de celle du domaine en raison de la normalisation et des récompenses.
+
+### Tester sur le poste de développement
+
+Depuis la racine du dépôt, après avoir installé Node.js/Android Studio comme indiqué plus haut :
+
+```powershell
+cd mobile
+npm install
+npm run typecheck
+npm test
+cd ..
+.\scripts\corxp.ps1
+```
+
+Les exercices au poids du corps utilisent une fraction de masse corporelle (tractions 100 %, pompes 60 %). Cardio : basse 50 / moyenne 100 / haute 150 XP/min ; gainage : hypothèse V1 de 100 XP/min pour la saisie temporelle, à calibrer. Les proportions par exercice et les 15 références musculaires constituent des conventions de jeu et restent ajustables.
+
+### Recalcul rétroactif
+
+Chaque saisie conserve sa date locale, son poids de corps au moment de la saisie, les exercices, les séries, poids/reps, durées et intensités. Les niveaux, les records et les succès sont dérivés de l'historique : changer les règles dans une version future recalculera automatiquement le résultat sans supprimer les entrées. Pour un recalcul après modification majeure, conserver les ID d'exercices et de succès stables.
+
+Voir aussi [les spécifications V1](docs/PRODUCT_V1.md).
+
