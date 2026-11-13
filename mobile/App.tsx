@@ -88,6 +88,21 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
     </Card>}
   </View>;
 }
+function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
+  const values=[...sessions.slice(0,7)].reverse();
+  const max=Math.max(1,...values.map(v=>v.xp));
+  return <Card p={p}>
+    <Text style={{color:p.text,fontWeight:'900',fontSize:17,marginBottom:5}}>XP par séance</Text>
+    <Text style={{color:p.muted,fontSize:12,marginBottom:12}}>Les 7 derniers jours d’activité</Text>
+    {values.length?<View style={{flexDirection:'row',alignItems:'flex-end',height:148,gap:6}}>
+      {values.map(day=><View key={day.day} style={{flex:1,justifyContent:'flex-end',alignItems:'center',height:'100%'}}>
+        <Text style={{color:p.muted,fontSize:10}}>{fmt(day.xp)}</Text>
+        <View style={{height:Math.max(4,99*day.xp/max),width:'85%',backgroundColor:p.accent,borderTopLeftRadius:6,borderTopRightRadius:6,marginTop:5}}/>
+        <Text style={{color:p.muted,fontSize:10,marginTop:6}}>{day.day.slice(8,10)}/{day.day.slice(5,7)}</Text>
+      </View>)}
+    </View>:<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>}
+  </Card>;
+}
 function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;onSession:(session:DaySession)=>void}){
   const [tab,setTab]=useState<'sessions'|'records'>('sessions'),[filter,setFilter]=useState<Exercise|null>(null),[reps,setReps]=useState<number|null>(null),[picker,setPicker]=useState(false);
   const sessions=groupSessions(summary);
@@ -95,9 +110,9 @@ function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;on
   const repOptions=[...new Set(summary.records.filter(r=>!filter||r.exerciseId===filter.id).map(r=>r.reps))].sort((a,b)=>a-b);
   return <View>
     <View style={{flexDirection:'row',marginBottom:18}}><Action p={p} label="Mes séances" accent={tab==='sessions'} onPress={()=>setTab('sessions')}/><Action p={p} label="Mes perfs" accent={tab==='records'} onPress={()=>setTab('records')}/></View>
-    {tab==='sessions'?(sessions.length?sessions.map(session=><LinkCard key={session.day} p={p} name={dateLabel(session.day)}
+    {tab==='sessions'?<><SessionChart sessions={sessions} p={p}/>{sessions.length?sessions.map(session=><LinkCard key={session.day} p={p} name={dateLabel(session.day)}
       sub={`${session.entries.length} saisie(s) · ${session.exercises} exercices · ${fmt(session.xp)} XP`}
-      onPress={()=>onSession(session)} mark={<Text style={{fontSize:29,color:p.accent}}>▤</Text>}/>):<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>):<View>
+      onPress={()=>onSession(session)} mark={<Text style={{fontSize:29,color:p.accent}}>▤</Text>}/>):<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>}</>:<View>
       <View style={{flexDirection:'row',flexWrap:'wrap',marginBottom:10}}>
         <Action p={p} label={filter?filter.name:'Tous les exercices'} onPress={()=>setPicker(v=>!v)}/>
         {filter?<Action p={p} label="× Effacer" small onPress={()=>{setFilter(null);setReps(null)}}/>:null}
@@ -246,7 +261,7 @@ export default function App(){
         <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`} sub={`${sessionInfo.entries.length} saisie(s) · ${sessionInfo.exercises} exercices · ${sessionInfo.sets} séries`}/>
         <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
         {sessionInfo.entries.map((entry,i)=><View key={entry.id}>
-          {section(`Saisie ${i+1} · ${entry.createdAt.slice(11,16)} UTC`)}
+          {section(`Saisie ${i+1} · ${new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`)}
           {entry.items.map(item=><Card p={p} key={item.id}>
             <Text style={{color:p.text,fontWeight:'800',fontSize:16,marginBottom:8}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
             {item.sets.map((set,index)=><Text key={set.id} style={{color:p.muted,marginBottom:4}}>
