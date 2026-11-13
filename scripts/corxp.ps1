@@ -3,6 +3,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Write-Host '=== CorXP ==='
 Write-Host '1. Compiler et tester sur mon telephone'
 Write-Host '2. Compiler et publier une nouvelle version'
+Write-Host '3. Compiler uniquement (APK release, sans publication)'
 $choice = Read-Host 'Choix'
 if ($choice -eq '1') {
     & (Join-Path $PSScriptRoot 'build.ps1')
@@ -27,6 +28,19 @@ if ($choice -eq '1') {
     @{ sshTarget = $target; remoteDir = $dir; sshPort = $port } | ConvertTo-Json | Set-Content -Encoding utf8 $file
     & (Join-Path $PSScriptRoot 'publish.ps1') -SshTarget $target -RemoteDir $dir -SshPort $port
     if (-not $?) { throw 'Publication echouee' }
+} elseif ($choice -eq '3') {
+    $version = Read-Host 'Version APK [0.1.0]'
+    if ([string]::IsNullOrWhiteSpace($version)) { $version = '0.1.0' }
+    if ($version -notmatch '^\d+\.\d+\.\d+
+) { throw 'Version attendue : x.y.z' }
+    $codeInput = Read-Host 'VersionCode Android [1]'
+    if ([string]::IsNullOrWhiteSpace($codeInput)) { $codeInput = '1' }
+    $versionCode = 0
+    if (-not [int]::TryParse($codeInput, [ref]$versionCode) -or $versionCode -lt 1) {
+        throw 'VersionCode doit etre un entier positif'
+    }
+    & (Join-Path $PSScriptRoot 'build-release.ps1') -Version $version -VersionCode $versionCode
+    if (-not $?) { throw 'Compilation release echouee' }
 } else {
-    throw 'Choisir 1 ou 2'
+    throw 'Choisir 1, 2 ou 3'
 }
