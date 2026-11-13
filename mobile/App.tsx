@@ -3,6 +3,7 @@ import Svg, { Path, Line } from 'react-native-svg';
 import { Alert, Animated, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
+import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesome-app-icon';
 import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
@@ -223,6 +224,14 @@ export default function App(){
       });
     return ()=>{active=false};
   },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme]);
+  // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
+  // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
+  useEffect(()=>{
+    if(!ready || !supportsAlternateIcons())return;
+    const selected=profile.theme==='dark'?null:profile.theme;
+    if(getAppIconState().selected===selected)return;
+    void setAppIcon(selected,{deferUntilBackground:true}).catch(e=>console.warn('CorXP icône',e));
+  },[ready,profile.theme]);
   const updateProfile=(next:StoredProfile)=>{
     try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
