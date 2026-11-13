@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Svg, { Path, Line } from 'react-native-svg';
 import { Alert, Animated, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -26,6 +27,19 @@ function Progress({xp,p,compact=false}:{xp:number;p:UiPalette;compact?:boolean})
     <View style={{height:compact?7:10,backgroundColor:p.raised,borderRadius:8,overflow:'hidden'}}><View style={{height:'100%',width:`${percent}%`,backgroundColor:p.accent,borderRadius:8}}/></View>
     <Text style={{color:p.muted,marginTop:compact?4:7,fontSize:compact?11:12}}>{fmt(value.earnedInLevel)} / {fmt(value.requiredForNext)} XP · {fmt(value.requiredForNext-value.earnedInLevel)} restantes</Text>
   </View>;
+}
+function SessionIcon({kind,color}:{kind:'edit'|'delete';color:string}){
+  return <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke={color}
+    strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+    {kind==='edit'?<>
+      <Path d="M12 20h9"/>
+      <Path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>
+    </>:<>
+      <Path d="M3 6h18 M8 6V4h8v2 M5 6l1 14h12l1-14"/>
+      <Line x1={10} y1={10} x2={10} y2={17}/>
+      <Line x1={14} y1={10} x2={14} y2={17}/>
+    </>}
+  </Svg>;
 }
 function Card({children,p}:{children:React.ReactNode;p:UiPalette}){
   return <View style={{borderWidth:1,borderColor:p.line,backgroundColor:p.card,borderRadius:17,padding:15,marginBottom:12}}>{children}</View>;
@@ -416,12 +430,19 @@ export default function App(){
         <Text style={{color:p.muted,marginBottom:10}}>{sessionInfo.entries.length} saisie(s) · {sessionInfo.exercises} exercices · {sessionInfo.sets} séries</Text>
         <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
         {sessionInfo.entries.map((entry,i)=><View key={entry.id}>
-          {section(`Saisie ${i+1} · ${new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`)}
-          <View style={{flexDirection:'row',justifyContent:'flex-end',marginBottom:8}}>
-            <Action p={p} small label="✎ Modifier" onPress={()=>beginEdit(entry)}/>
-            <Pressable onPress={()=>removeEntry(entry)}
-              style={({pressed})=>({paddingHorizontal:12,paddingVertical:9,margin:3,borderRadius:10,backgroundColor:pressed?'#83212C':'#B52B37'})}>
-              <Text style={{color:'#FFFFFF',fontSize:13,fontWeight:'800'}}>Supprimer</Text>
+          <View style={{flexDirection:'row',alignItems:'center',marginTop:14,marginBottom:8}}>
+            <Text style={{flex:1,color:p.text,fontSize:17,fontWeight:'900'}}>
+              Saisie {i+1} · {new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Modifier la saisie" hitSlop={8}
+              onPress={()=>beginEdit(entry)}
+              style={({pressed})=>({width:34,height:34,alignItems:'center',justifyContent:'center',borderRadius:9,backgroundColor:pressed?p.raised:'transparent'})}>
+              <SessionIcon kind="edit" color={p.muted}/>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Supprimer la saisie" hitSlop={8}
+              onPress={()=>removeEntry(entry)}
+              style={({pressed})=>({width:34,height:34,alignItems:'center',justifyContent:'center',borderRadius:9,backgroundColor:pressed?'#B52B3725':'transparent'})}>
+              <SessionIcon kind="delete" color="#D94A56"/>
             </Pressable>
           </View>
           {entry.items.map(item=><Card p={p} key={item.id}>
