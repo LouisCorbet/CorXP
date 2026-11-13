@@ -12,6 +12,8 @@ type ProgressProps = {
   accentColor: string;
   textColor: string;
   mutedColor: string;
+  accentIconUri: string;
+  inkIconUri: string;
 };
 
 const ProgressWidgetView = (props: ProgressProps) => {
@@ -26,18 +28,18 @@ const ProgressWidgetView = (props: ProgressProps) => {
       <Column modifiers={[fillMaxWidth(), cornerRadius(17), background(props.cardColor), paddingAll(11)]}>
         <Row verticalAlignment="center">
           <Box contentAlignment="center" modifiers={[size(52, 52)]}>
-            <Image
-              source={require('./assets/domain-accent.png')}
+            {props.accentIconUri ? <Image
+              source={{ uri: props.accentIconUri }}
               tint={props.accentColor}
               contentDescription="Musculation"
               modifiers={[size(52, 52)]}
-            />
-            <Image
-              source={require('./assets/domain-ink.png')}
+            /> : <Text color={props.accentColor}>◉</Text>}
+            {props.inkIconUri ? <Image
+              source={{ uri: props.inkIconUri }}
               tint={props.textColor}
               contentDescription={null}
               modifiers={[size(52, 52)]}
-            />
+            /> : null}
           </Box>
           <Column modifiers={[paddingAll(7)]}>
             <Text style={{ fontSize: 18, fontWeight: 'bold' }} color={props.textColor}>
@@ -60,5 +62,6 @@ const ProgressWidgetView = (props: ProgressProps) => {
 export default createWidget('ProgressWidget', ProgressWidgetView, {
   level: 1, totalXp: 0, earnedInLevel: 0, requiredForNext: 100,
   bgColor: '#101322', cardColor: '#30374F', accentColor: '#B6A4FF',
-  textColor: '#F3F0FF', mutedColor: '#B6BAD2'
+  textColor: '#F3F0FF', mutedColor: '#B6BAD2',
+  accentIconUri: '', inkIconUri: ''
 });
