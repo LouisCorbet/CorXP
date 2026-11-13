@@ -10,6 +10,7 @@ import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry
 import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
+import { prepareDomainWidgetImages } from './src/services/widgetImages';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
@@ -190,11 +191,23 @@ export default function App(){
   },[]);
   useEffect(()=>{
     if(!ready)return;
-    ProgressWidget.updateSnapshot({
-      level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
-      requiredForNext:progress.requiredForNext,
-      bgColor:p.bg,cardColor:p.raised,accentColor:p.accent,textColor:p.text,mutedColor:p.muted
-    });
+    let active=true;
+    // L'application prépare les images ; le widget reçoit seulement des URI.
+    void prepareDomainWidgetImages()
+      .catch(error=>{
+        console.warn('CorXP widget images',error);
+        return {accentIconUri:'',inkIconUri:''};
+      })
+      .then(images=>{
+        if(!active)return;
+        ProgressWidget.updateSnapshot({
+          level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
+          requiredForNext:progress.requiredForNext,
+          bgColor:p.bg,cardColor:p.raised,accentColor:p.accent,textColor:p.text,mutedColor:p.muted,
+          ...images
+        });
+      });
+    return ()=>{active=false};
   },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme]);
   const updateProfile=(next:StoredProfile)=>{
     try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
