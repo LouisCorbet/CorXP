@@ -173,6 +173,8 @@ export default function App(){
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
   const [nameDraft,setNameDraft]=useState(''),[weightDraft,setWeightDraft]=useState('70');
+  const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
+  const [celebration,setCelebration]=useState<{title:string;details:string[]}|null>(null);
   const p=PALETTES[profile.theme];
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
@@ -182,7 +184,7 @@ export default function App(){
       ensureActivitySchema();
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
-      setEntries(listEntries());setReady(true);
+      setEntries(listEntries());setReminder(loadReminder());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
   useEffect(()=>{if(ready)ProgressWidget.updateSnapshot({level:progress.level,totalXp:summary.domainXp})},[summary.domainXp,progress.level,ready]);
@@ -190,12 +192,35 @@ export default function App(){
     try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
   const go=(s:Screen)=>setScreen(s);
+  const updateReminder=async(next:ReminderSettings)=>{
+    await scheduleMotivation(next,progress.level);
+    saveReminder(next);
+    setReminder(next);
+    Alert.alert('Rappels enregistrés',next.enabled?'Notifications programmées pour les jours sélectionnés.':'Notifications désactivées.');
+  };
   const saveEntry=(entry:ActivityEntry)=>{
     const next=[...entries,entry];
-    calculateSummary(next); // Validation complète avant la transaction de sauvegarde.
+    const updated=calculateSummary(next);
+    const priorLevel=progressFromTotalXp(summary.domainXp).level;
+    const newLevel=progressFromTotalXp(updated.domainXp).level;
+    const details:string[]=[];
+    if(newLevel>priorLevel) details.push(`Musculation : niveau ${priorLevel} → ${newLevel}`);
+    for(const skill of skills){
+      const oldLevel=progressFromTotalXp(summary.skills[skill]??0).level;
+      const level=progressFromTotalXp(updated.skills[skill]??0).level;
+      if(level>oldLevel)details.push(`${titleCase(skill)} : niveau ${level}`);
+    }
+    const previousUnlocks=new Set(summary.unlocks.map(u=>u.id));
+    const awarded=updated.unlocks.filter(u=>!previousUnlocks.has(u.id));
+    for(const unlock of awarded){
+      const achievement=ACHIEVEMENTS.find(a=>a.id===unlock.id);
+      if(achievement)details.push(`Succès : ${achievement.title} (+${fmt(achievement.rewardXp)} XP)`);
+    }
     storeEntry(entry);
     setEntries(next);
     go('domain');
+    if(details.length)setCelebration({title:awarded.length?'Bravo, succès débloqué !':'Niveau supérieur !',details});
+    if(reminder.enabled)void scheduleMotivation(reminder,newLevel).catch(e=>console.warn('CorXP rappel',e));
   };
   const closeModal=()=>{setInfo(false);setExerciseInfo(null);setSessionInfo(null)};
   const section=(text:string)=><Text style={{color:p.text,fontSize:20,fontWeight:'900',marginTop:14,marginBottom:10}}>{text}</Text>;
@@ -208,9 +233,9 @@ export default function App(){
       <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.raised,width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Text style={{fontSize:23,color:p.accent}}>{profile.avatar}</Text></Pressable>
     </View>
     <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
-      {screen!=='home'?<View style={{alignItems:'flex-start',marginBottom:12}}><Action p={p} small label="← Retour" onPress={()=>go(screen==='profile'||screen==='domain'?'home':'domain')}/></View>:null}
+      {screen!=='home'&&screen!=='domain'?<View style={{alignItems:'flex-start',marginBottom:12}}><Action p={p} small label="← Retour" onPress={()=>go(screen==='profile'?'home':'domain')}/></View>:null}
       {screen==='home'?<View>
-        <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:'La vie est un RPG.'}/>
+        <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:undefined}/>
         <Pressable onPress={()=>go('domain')} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden'}}>
           {profile.theme==='earth'?<View pointerEvents="none" style={{position:'absolute',top:0,right:0,opacity:0.75}}><PaperTexture/></View>:null}
           <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
@@ -241,24 +266,43 @@ export default function App(){
         <View style={{flexDirection:'row',flexWrap:'wrap'}}>{['◆','◈','⬡','✦','◎','★'].map(a=><Action key={a} p={p} label={a} accent={a===profile.avatar} onPress={()=>updateProfile({...profile,avatar:a})}/>)}</View>
         {section('Thème')}
         <View style={{flexDirection:'row',flexWrap:'wrap'}}>
-          <Action p={p} accent={profile.theme==='dark'} label="Dark RPG" onPress={()=>updateProfile({...profile,theme:'dark'})}/>
-          <Action p={p} accent={profile.theme==='earth'} label="Light organique" onPress={()=>updateProfile({...profile,theme:'earth'})}/>
+          {([
+            ['dark','Dark RPG'],['earth','Light organique'],['ocean','Océan'],['forest','Forêt'],
+            ['ember','Braises'],['neon','Néon']
+          ] as const).map(([id,label])=><View key={id} style={{width:'50%'}}>
+            <Action p={p} label={label} accent={profile.theme===id} onPress={()=>updateProfile({...profile,theme:id})}/>
+          </View>)}
         </View>
-        <Card p={p}><Text style={{color:p.muted}}>Beige, terracotta et vert pour le thème clair ; violet bleuté sur fond sombre pour le thème RPG.</Text></Card>
+        {section('Notifications')}
+        <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
       </View>:null}
       {screen==='domain'?<View>
-        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-          <Heading p={p} text="Musculation" sub="Progression du domaine"/>
+        <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:7,flex:1}}>
+            <Action p={p} small label="← Retour" onPress={()=>go('home')}/>
+            <Text style={{color:p.text,fontSize:23,fontWeight:'900'}}>Musculation</Text>
+          </View>
           <Action p={p} label="ⓘ" small onPress={()=>setInfo(true)}/>
         </View>
-        <Card p={p}><View style={{flexDirection:'row',alignItems:'center',gap:14}}>
-          <DomainArt size={80} accent={p.accent} ink={p.text}/>
-          <View style={{flex:1}}><Text style={{color:p.text,fontSize:23,fontWeight:'900'}}>Niveau {progress.level}</Text>
-            <Text style={{color:p.muted}}>{fmt(summary.domainXp)} XP au total</Text></View>
-        </View><Progress xp={summary.domainXp} p={p}/></Card>
-        <LinkCard p={p} name="Mes séances & performances" sub={`${groupSessions(summary).length} jours enregistrés · records et statistiques`} onPress={()=>go('dashboard')}/>
-        <LinkCard p={p} name="Succès" sub={`${summary.unlocks.length} / ${ACHIEVEMENTS.length} débloqués · récompenses XP`} onPress={()=>go('achievements')} mark={<AchievementArt size={49} tier="or"/>}/>
-        <LinkCard p={p} name="Exercices disponibles" sub={`${EXERCISES.length} exercices illustrés`} onPress={()=>go('exercises')}/>
+        <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+            <DomainArt size={52} accent={p.accent} ink={p.text}/>
+            <View style={{flex:1}}>
+              <Text style={{color:p.text,fontSize:18,fontWeight:'900'}}>Niveau {progress.level}</Text>
+              <Text style={{color:p.muted,fontSize:12}}>{fmt(summary.domainXp)} XP cumulées</Text>
+            </View>
+          </View>
+          <Progress xp={summary.domainXp} p={p} compact/>
+        </View>
+        <View style={{flexDirection:'row',marginBottom:14}}>
+          {([
+            ['Séances','dashboard','▤'],['Succès','achievements','✦'],['Exercices','exercises','◆']
+          ] as const).map(([label,target,icon])=><Pressable key={target} onPress={()=>go(target)}
+            style={({pressed})=>({flex:1,backgroundColor:pressed?p.raised:p.card,borderColor:pressed?p.accent:p.line,borderWidth:1,borderRadius:14,marginHorizontal:3,paddingVertical:13,alignItems:'center',transform:[{scale:pressed?0.96:1}]})}>
+              <Text style={{color:p.accent,fontSize:26}}>{icon}</Text>
+              <Text style={{color:p.text,fontWeight:'800',fontSize:12,marginTop:4}}>{label}</Text>
+            </Pressable>)}
+        </View>
         <DomainSkills p={p} summary={summary}/>
       </View>:null}
       {screen==='entry'?<EntryScreen p={p} previous={entries} favorites={profile.favorites} recents={recents}
@@ -277,6 +321,7 @@ export default function App(){
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={{position:'absolute',bottom:23,right:19,backgroundColor:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5}}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}
+    {celebration?<Celebration title={celebration.title} details={celebration.details} p={p} onClose={()=>setCelebration(null)}/>:null}
     <ModalFrame visible={info} onClose={closeModal} p={p}>
       <Heading text="Comment ça marche ?" p={p}/>
       <Text style={{color:p.text,lineHeight:24}}>Une saisie peut contenir autant d'exercices et de séries que souhaité. Plusieurs saisies réalisées le même jour forment une séance dans l’historique.\n\nPour les exercices de force, la charge et les répétitions produisent des XP réparties selon les muscles sollicités, pondérées par nos références musculaires et divisées par 100. Les exercices cardio utilisent la durée et une intensité (50, 100 ou 150 XP/min), avec un partage Cardio/muscles. Les gains de compétences ont leur propre niveau.\n\nLes succès débloqués ajoutent une récompense d’XP au domaine uniquement. Toute la progression est recalculable à partir de l'historique.</Text>
