@@ -31,7 +31,18 @@ if ($choice -eq '1') {
 } elseif ($choice -eq '3') {
     $version = Read-Host 'Version APK [0.1.0]'
     if ([string]::IsNullOrWhiteSpace($version)) { $version = '0.1.0' }
-    if ($version -notmatch '^\d+\.\d+\.\d+
+    if ($version -notmatch '^\d+\.\d+\.\d+ { throw 'Version attendue : x.y.z' }
+    $codeInput = Read-Host 'VersionCode Android [1]'
+    if ([string]::IsNullOrWhiteSpace($codeInput)) { $codeInput = '1' }
+    $versionCode = 0
+    if (-not [int]::TryParse($codeInput, [ref]$versionCode) -or $versionCode -lt 1) {
+        throw 'VersionCode doit etre un entier positif'
+    }
+    & (Join-Path $PSScriptRoot 'build-release.ps1') -Version $version -VersionCode $versionCode
+    if (-not $?) { throw 'Compilation release echouee' }
+} else {
+    throw 'Choisir 1, 2 ou 3'
+}
 ) { throw 'Version attendue : x.y.z' }
     $codeInput = Read-Host 'VersionCode Android [1]'
     if ([string]::IsNullOrWhiteSpace($codeInput)) { $codeInput = '1' }
