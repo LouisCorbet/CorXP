@@ -76,15 +76,16 @@ export function calculateEntry(entry:ActivityEntry):XpBreakdown {
 }
 export type AchievementUnlock = { id:string; at:string; entryId:string; rewardXp:number };
 export type Performance = { exerciseId:string; reps:number; weightKg:number; date:string; entryId:string };
+export type TimedRecord = {exerciseId:string;seconds:number;date:string;entryId:string;intensity?:'low'|'medium'|'high'};
 export type Summary = {
   domainXp:number; skills:Partial<Record<Skill,number>>; unlocks:AchievementUnlock[];
-  records:Performance[]; entriesWithXp:{entry:ActivityEntry;practiceXp:number;achievementXp:number}[];
+  records:Performance[]; timedRecords:TimedRecord[]; entriesWithXp:{entry:ActivityEntry;practiceXp:number;achievementXp:number}[];
   totalVolumeKg:number; totalCardioMinutes:number;
 };
 export function calculateSummary(entries:readonly ActivityEntry[]):Summary {
   const sorted=[...entries].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
   const skills:Partial<Record<Skill,number>>={}, unlocks:AchievementUnlock[]=[];
-  const best=new Map<string,Performance>(),seen=new Set<string>(),days=new Set<string>(),maxWeights=new Map<string,number>(),maxReps=new Map<string,number>();
+  const best=new Map<string,Performance>(),bestTimed=new Map<string,TimedRecord>(),seen=new Set<string>(),days=new Set<string>(),maxWeights=new Map<string,number>(),maxReps=new Map<string,number>();
   let totalVolumeKg=0,totalCardioMinutes=0,domainXp=0;
   const entriesWithXp:Summary['entriesWithXp']=[];
   for(const entry of sorted){
@@ -97,6 +98,8 @@ export function calculateSummary(entries:readonly ActivityEntry[]):Summary {
       for(const set of item.sets){
         if(isTimedSet(set)){
           if(ex.kind==='cardio')totalCardioMinutes+=set.seconds/60;
+          const prior=bestTimed.get(ex.id);
+          if(!prior||set.seconds>prior.seconds)bestTimed.set(ex.id,{exerciseId:ex.id,seconds:set.seconds,date:entry.localDay,entryId:entry.id,...(set.intensity?{intensity:set.intensity}:{})});
           continue;
         }
         const effective=ex.kind==='bodyweight'?effectiveBodyweightKg(entry.bodyweightKg,ex.bodyweightFraction??1,set.weightKg):set.weightKg;
@@ -128,7 +131,7 @@ export function calculateSummary(entries:readonly ActivityEntry[]):Summary {
     domainXp=cents(domainXp+practice.domainXp+achievementXp);
     entriesWithXp.push({entry,practiceXp:practice.domainXp,achievementXp});
   }
-  return {domainXp,skills,unlocks,records:[...best.values()],entriesWithXp,totalVolumeKg:cents(totalVolumeKg),totalCardioMinutes:cents(totalCardioMinutes)};
+  return {domainXp,skills,unlocks,records:[...best.values()],timedRecords:[...bestTimed.values()],entriesWithXp,totalVolumeKg:cents(totalVolumeKg),totalCardioMinutes:cents(totalCardioMinutes)};
 }
 export type DaySession={day:string;entries:ActivityEntry[];xp:number;practiceXp:number;achievementXp:number;sets:number;exercises:number};
 export function groupSessions(summary:Summary):DaySession[]{
