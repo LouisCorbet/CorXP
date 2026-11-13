@@ -7,12 +7,71 @@ $ErrorActionPreference = 'Stop'
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version attendue : x.y.z' }
 if ($VersionCode -lt 1) { throw 'VersionCode doit être supérieur à 0' }
 
-foreach ($key in @('CORXP_KEYSTORE_FILE', 'CORXP_KEYSTORE_PASSWORD', 'CORXP_KEY_ALIAS', 'CORXP_KEY_PASSWORD')) {
-    if (-not [Environment]::GetEnvironmentVariable($key)) {
-        throw "Variable de signature manquante : $key"
+# Configuration locale persistante. Les secrets sont chiffrés par Windows DPAPI
+# pour l'utilisateur Windows courant, sur cette machine.
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$signingFile = Join-Path $repoRoot '.corxp.signing.local.json'
+$keys = @('CORXP_KEYSTORE_FILE', 'CORXP_KEYSTORE_PASSWORD', 'CORXP_KEY_ALIAS', 'CORXP_KEY_PASSWORD')
+$config = @{}
+if (Test-Path -LiteralPath $signingFile) {
+    try {
+        $saved = Get-Content -LiteralPath $signingFile -Raw | ConvertFrom-Json
+        foreach ($key in $keys) {
+            $value = $saved.$key
+            if ($null -ne $value) { $config[$key] = [string]$value }
+        }
+    }
+    catch { throw "Configuration de signature illisible : $signingFile. $($_.Exception.Message)" }
+}
+
+function Unprotect-SigningSecret([string]$cipherText) {
+    $secure = ConvertTo-SecureString -String $cipherText -ErrorAction Stop
+    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+}
+
+$changed = $false
+foreach ($key in $keys) {
+    # Une variable explicite garde la priorité sur le fichier local.
+    if ([Environment]::GetEnvironmentVariable($key)) { continue }
+    if ($key -in @('CORXP_KEYSTORE_PASSWORD', 'CORXP_KEY_PASSWORD')) {
+        if ($config.ContainsKey($key) -and $config[$key]) {
+            try {
+                [Environment]::SetEnvironmentVariable($key, (Unprotect-SigningSecret $config[$key]), 'Process')
+                continue
+            }
+            catch {
+                Write-Warning "Secret $key impossible à déchiffrer : nouvelle saisie nécessaire."
+            }
+        }
+        $label = if ($key -eq 'CORXP_KEYSTORE_PASSWORD') { 'Mot de passe du keystore' } else { 'Mot de passe de la clé' }
+        $secure = Read-Host $label -AsSecureString
+        $config[$key] = ConvertFrom-SecureString -SecureString $secure
+        [Environment]::SetEnvironmentVariable($key, (Unprotect-SigningSecret $config[$key]), 'Process')
+        $changed = $true
+    }
+    else {
+        $value = if ($config.ContainsKey($key)) { $config[$key] } else { '' }
+        if (-not $value) {
+            $label = if ($key -eq 'CORXP_KEYSTORE_FILE') { 'Chemin complet du fichier .jks' } else { 'Alias de la clé (ex: corxp)' }
+            $value = Read-Host $label
+            if (-not $value) { throw "Valeur obligatoire : $key" }
+            $config[$key] = $value
+            $changed = $true
+        }
+        [Environment]::SetEnvironmentVariable($key, $value, 'Process')
     }
 }
-if (-not (Test-Path $env:CORXP_KEYSTORE_FILE)) { throw 'Keystore introuvable' }
+if (-not (Test-Path -LiteralPath $env:CORXP_KEYSTORE_FILE -PathType Leaf)) {
+    throw "Keystore introuvable : $env:CORXP_KEYSTORE_FILE. Vérifiez le chemin dans $signingFile."
+}
+
+if ($changed) {
+    # N'enregistrer que les valeurs fournies et les secrets chiffrés.
+    $config | ConvertTo-Json | Set-Content -LiteralPath $signingFile -Encoding UTF8
+    Write-Host "Configuration de signature enregistrée : $signingFile"
+}
 
 $env:CORXP_VERSION = $Version
 $env:CORXP_VERSION_CODE = "$VersionCode"

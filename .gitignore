@@ -8,6 +8,7 @@ build/
 
 # Local configuration and signing credentials
 .corxp.local.json
+.corxp.signing.local.json
 *.p12
 *.keystore
 *.jks
