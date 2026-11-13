@@ -153,8 +153,8 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     })}
     {picking?<View style={{backgroundColor:p.card,borderRadius:16,padding:13}}>
       <Text style={{color:p.text,fontSize:16,fontWeight:'800',marginBottom:10}}>Choisir un exercice</Text>
-      <ExercisePicker p={p} onChoose={addExercise} favorites={favorites} recent={recents}/>
-      {items.length>0?<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginTop:10}}><Text style={{color:p.muted}}>← Zones pour changer de catégorie</Text><Action p={p} label="Annuler" onPress={()=>setPicking(false)}/></View>:null}
+      <ExercisePicker p={p} onChoose={addExercise} onCancel={()=>setPicking(false)} favorites={favorites} recent={recents}/>
+
     </View>:<Action p={p} label="+ Ajouter un exercice" onPress={()=>setPicking(true)}/>}
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
       <View style={{flex:1}}><Action p={p} label="Annuler" onPress={onCancel}/></View>
