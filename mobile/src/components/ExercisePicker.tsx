@@ -28,7 +28,7 @@ export function Action({label,onPress,p,accent=false,small=false}:{label:string;
     {({pressed})=><Text style={{color:pressed?(accent?p.bg:p.accent):(accent?p.bg:p.text),fontWeight:'800',fontSize:small?13:15}}>{label}</Text>}
   </Pressable>;
 }
-export function ExercisePicker({p,onChoose,onInfo,onCancel,favorites=[],recent=[]}:{p:UiPalette;onChoose:(ex:Exercise)=>void;onInfo?:(ex:Exercise)=>void;onCancel?:()=>void;favorites?:string[];recent?:string[]}){
+export function ExercisePicker({p,onChoose,onCancel,favorites=[],recent=[],onToggleFavorite}:{p:UiPalette;onChoose:(ex:Exercise)=>void;onCancel?:()=>void;favorites?:string[];recent?:string[];onToggleFavorite?:(id:string)=>void}){
   const [zone,setZone]=useState('');
   const [muscle,setMuscle]=useState('');
   const [search,setSearch]=useState('');
@@ -40,8 +40,11 @@ export function ExercisePicker({p,onChoose,onInfo,onCancel,favorites=[],recent=[
   const card=(ex:Exercise)=><Pressable key={ex.id} onPress={()=>onChoose(ex)} style={({pressed})=>({backgroundColor:pressed?p.raised:p.card,borderRadius:14,borderColor:pressed?p.accent:p.line,borderWidth:1,padding:9,marginBottom:7,flexDirection:'row',alignItems:'center',gap:10,transform:[{scale:pressed?0.985:1}]})}>
     <ExerciseArt size={58} id={ex.id} kind={ex.kind} label={ex.name.slice(0,9)} accent={p.accent} ink={p.text}/>
     <View style={{flex:1}}><Text style={{color:p.text,fontWeight:'700',fontSize:15}}>{ex.name}</Text><Text style={{color:p.muted,fontSize:12}}>{titleCase(ex.dominant)}</Text></View>
-    {onInfo?<Pressable onPress={()=>onInfo(ex)} accessibilityLabel={`Détails de ${ex.name}`} style={{padding:10}}><Text style={{color:p.accent,fontSize:20}}>ⓘ</Text></Pressable>:null}
-    <Text style={{color:p.accent,fontSize:20}}>＋</Text>
+    {onToggleFavorite?<Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(ex.id)?'Retirer des favoris':'Ajouter aux favoris'}
+      onPress={event=>{event.stopPropagation();onToggleFavorite(ex.id)}}
+      style={({pressed})=>({paddingHorizontal:9,paddingVertical:12,opacity:pressed?0.5:1})}>
+      <Text style={{color:p.accent,fontSize:25}}>{favorites.includes(ex.id)?'★':'☆'}</Text>
+    </Pressable>:null}
   </Pressable>;
   const mini=(label:string,cb:()=>void)=><Action key={label} p={p} label={label} onPress={cb}/>;
   return <View>
