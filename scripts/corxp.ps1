@@ -14,8 +14,18 @@ if ($choice -eq '1') {
     $target = if ($config -and $config.sshTarget) { [string]$config.sshTarget } else { Read-Host 'SSH : utilisateur@serveur' }
     $dir = if ($config -and $config.remoteDir) { [string]$config.remoteDir } else { Read-Host 'Chemin absolu du dossier server sur le serveur' }
     if (-not $target -or -not $dir) { throw 'Configuration SSH incomplete' }
-    @{ sshTarget = $target; remoteDir = $dir } | ConvertTo-Json | Set-Content -Encoding utf8 $file
-    & (Join-Path $PSScriptRoot 'publish.ps1') -SshTarget $target -RemoteDir $dir
+    $savedPort = if ($config -and $config.sshPort) { [int]$config.sshPort } else { 0 }
+    $portLabel = if ($savedPort -ge 1 -and $savedPort -le 65535) { "Port SSH [$savedPort]" } else { 'Port SSH' }
+    $portInput = Read-Host $portLabel
+    $port = 0
+    if ([string]::IsNullOrWhiteSpace($portInput) -and $savedPort -ge 1 -and $savedPort -le 65535) {
+        $port = $savedPort
+    } elseif (-not [int]::TryParse($portInput, [ref]$port)) {
+        throw 'Port SSH invalide : un nombre est attendu'
+    }
+    if ($port -lt 1 -or $port -gt 65535) { throw 'Port SSH invalide : attendu entre 1 et 65535' }
+    @{ sshTarget = $target; remoteDir = $dir; sshPort = $port } | ConvertTo-Json | Set-Content -Encoding utf8 $file
+    & (Join-Path $PSScriptRoot 'publish.ps1') -SshTarget $target -RemoteDir $dir -SshPort $port
     if (-not $?) { throw 'Publication echouee' }
 } else {
     throw 'Choisir 1 ou 2'

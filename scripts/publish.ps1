@@ -1,10 +1,19 @@
 param(
     [Parameter(Mandatory=$true)][string]$SshTarget,
-    [Parameter(Mandatory=$true)][string]$RemoteDir
+    [Parameter(Mandatory=$true)][string]$RemoteDir,
+    [int]$SshPort = 0
 )
 $ErrorActionPreference = 'Stop'
 if ($SshTarget -notmatch '^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+$') { throw 'SSH attendu : utilisateur@serveur' }
 if ($RemoteDir -notmatch '^/[a-zA-Z0-9._/-]+$' -or $RemoteDir.Contains('..')) { throw 'Chemin distant Linux absolu invalide' }
+if ($SshPort -eq 0) {
+    $portInput = Read-Host 'Port SSH (1-65535)'
+    $parsedPort = 0
+    if (-not [int]::TryParse($portInput, [ref]$parsedPort)) { throw 'Port SSH invalide : un nombre est attendu' }
+    $SshPort = $parsedPort
+}
+if ($SshPort -lt 1 -or $SshPort -gt 65535) { throw 'Port SSH invalide : attendu entre 1 et 65535' }
+Write-Host "Connexion SSH a $SshTarget sur le port $SshPort"
 foreach ($bin in @('git','ssh','scp')) {
     if (-not (Get-Command $bin -ErrorAction SilentlyContinue)) { throw "Outil manquant : $bin" }
 }
@@ -18,7 +27,7 @@ try {
     $sha = (& git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw 'HEAD Git introuvable' }
     $remoteManifest = "$RemoteDir/updates/latest.json"
-    $raw = & ssh $SshTarget "if test -f '$remoteManifest'; then cat '$remoteManifest'; fi"
+    $raw = & ssh -p $SshPort $SshTarget "if test -f '$remoteManifest'; then cat '$remoteManifest'; fi"
     if ($LASTEXITCODE -ne 0) { throw 'Lecture du manifeste distant impossible' }
     $previous = $null
     if ($raw) {
@@ -98,15 +107,15 @@ try {
     $temp = Join-Path ([IO.Path]::GetTempPath()) ("corxp-" + [guid]::NewGuid().ToString('N') + '.json')
     try {
         $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 $temp
-        & ssh $SshTarget "mkdir -p '$RemoteDir/releases' '$RemoteDir/updates' && test ! -e '$RemoteDir/releases/$apkName'"
+        & ssh -p $SshPort $SshTarget "mkdir -p '$RemoteDir/releases' '$RemoteDir/updates' && test ! -e '$RemoteDir/releases/$apkName'"
         if ($LASTEXITCODE -ne 0) { throw 'APK deja publie ou repertoire distant inaccessible' }
-        & scp $apk "$($SshTarget):$RemoteDir/releases/.$apkName.tmp"
+        & scp -P $SshPort $apk "$($SshTarget):$RemoteDir/releases/.$apkName.tmp"
         if ($LASTEXITCODE -ne 0) { throw 'Transfert APK echoue' }
-        & ssh $SshTarget "mv '$RemoteDir/releases/.$apkName.tmp' '$RemoteDir/releases/$apkName'"
+        & ssh -p $SshPort $SshTarget "mv '$RemoteDir/releases/.$apkName.tmp' '$RemoteDir/releases/$apkName'"
         if ($LASTEXITCODE -ne 0) { throw 'Activation APK echouee' }
-        & scp $temp "$($SshTarget):$RemoteDir/updates/.latest.json.tmp"
+        & scp -P $SshPort $temp "$($SshTarget):$RemoteDir/updates/.latest.json.tmp"
         if ($LASTEXITCODE -ne 0) { throw 'Transfert manifeste echoue' }
-        & ssh $SshTarget "mv '$RemoteDir/updates/.latest.json.tmp' '$RemoteDir/updates/latest.json'"
+        & ssh -p $SshPort $SshTarget "mv '$RemoteDir/updates/.latest.json.tmp' '$RemoteDir/updates/latest.json'"
         if ($LASTEXITCODE -ne 0) { throw 'Activation manifeste echouee' }
         Write-Host "Publication disponible : https://app.louiscorbet.fr"
     } finally { Remove-Item $temp -ErrorAction SilentlyContinue }
