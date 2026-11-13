@@ -80,3 +80,26 @@ test('le catalogue et les récompenses sont tous valides',()=>{
     assert.equal(Object.values(ex.contributions).reduce((a,b)=>a+b,0),100,ex.id);
   }
 });
+
+test('modifier une saisie recalcule les XP, les records et les niveaux sans duplication',()=>{
+  const first=entry('first','2026-11-12T10:00:00Z',[weighted('x','dc-barre',10,50)]);
+  const second=entry('second','2026-11-13T10:00:00Z',[weighted('y','dc-barre',10,75)]);
+  const before=calculateSummary([first,second]);
+  const changed={...second,items:[weighted('y','dc-barre',10,45)]};
+  const after=calculateSummary([first,changed]);
+  assert.ok(after.domainXp<before.domainXp);
+  assert.equal(after.records.find(r=>r.exerciseId==='dc-barre'&&r.reps===10)?.weightKg,50);
+  assert.equal(after.records.find(r=>r.exerciseId==='dc-barre'&&r.reps===10)?.entryId,'first');
+  assert.equal(groupSessions(after).length,2);
+  assert.equal(after.entriesWithXp.length,2);
+});
+
+test('supprimer une saisie recalcule les succès, les séances et le niveau',()=>{
+  const first=entry('first','2026-11-12T10:00:00Z',[weighted('x','dc-barre',10,80)]);
+  const withFirst=calculateSummary([first]);
+  const without=calculateSummary([]);
+  assert.equal(withFirst.unlocks.find(u=>u.id==='first')?.entryId,'first');
+  assert.equal(without.unlocks.length,0);
+  assert.equal(groupSessions(without).length,0);
+  assert.equal(without.domainXp,0);
+});
