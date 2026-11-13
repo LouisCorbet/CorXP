@@ -194,7 +194,8 @@ export default function App(){
   const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
   const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
-  const p=PALETTES[profile.theme];
+  // Always render with a valid palette, including when persisted theme data is stale.
+  const p=PALETTES[profile.theme] ?? PALETTES.dark;
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
   const globalProgress=globalProgressFromDomains([summary.domainXp]);
