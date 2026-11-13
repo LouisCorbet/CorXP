@@ -24,7 +24,7 @@ const ProgressWidgetView = (props: ProgressProps) => {
   return (
     // Pas de fond sur le conteneur extérieur : il créait un rectangle opaque
     // visible autour des quatre coins arrondis de la carte.
-    <Button target="open" modifiers={[fillMaxWidth()]}>
+    <Button {...({target:"open"} as any)} modifiers={[fillMaxWidth()]}>
       <Column modifiers={[fillMaxWidth(), cornerRadius(17), background(props.cardColor), paddingAll(11)]}>
         <Row verticalAlignment="center">
           <Box contentAlignment="center" modifiers={[size(52, 52)]}>
