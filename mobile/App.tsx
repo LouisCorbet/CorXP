@@ -6,12 +6,12 @@ import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLE_REFERENCE_KG, type Skill } from './src/domain/musculation';
-import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
+import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
 import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
-import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture } from './src/components/Art';
+import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard';
@@ -174,7 +174,8 @@ export default function App(){
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
   const [nameDraft,setNameDraft]=useState(''),[weightDraft,setWeightDraft]=useState('70');
   const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
-  const [celebration,setCelebration]=useState<{title:string;details:string[]}|null>(null);
+  const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
+  const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
   const p=PALETTES[profile.theme];
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
@@ -187,7 +188,14 @@ export default function App(){
       setEntries(listEntries());setReminder(loadReminder());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
-  useEffect(()=>{if(ready)ProgressWidget.updateSnapshot({level:progress.level,totalXp:summary.domainXp})},[summary.domainXp,progress.level,ready]);
+  useEffect(()=>{
+    if(!ready)return;
+    ProgressWidget.updateSnapshot({
+      level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
+      requiredForNext:progress.requiredForNext,
+      bgColor:p.bg,cardColor:p.raised,accentColor:p.accent,textColor:p.text,mutedColor:p.muted
+    });
+  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme]);
   const updateProfile=(next:StoredProfile)=>{
     try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
@@ -199,28 +207,57 @@ export default function App(){
     Alert.alert('Rappels enregistrés',next.enabled?'Notifications programmées pour les jours sélectionnés.':'Notifications désactivées.');
   };
   const saveEntry=(entry:ActivityEntry)=>{
-    const next=[...entries,entry];
+    const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
     const updated=calculateSummary(next);
-    const priorLevel=progressFromTotalXp(summary.domainXp).level;
-    const newLevel=progressFromTotalXp(updated.domainXp).level;
-    const details:string[]=[];
-    if(newLevel>priorLevel) details.push(`Musculation : niveau ${priorLevel} → ${newLevel}`);
+    const items:{key:string;title:string;details:string[]}[]=[];
+    const beforeDomain=progressFromTotalXp(summary.domainXp).level;
+    const afterDomain=progressFromTotalXp(updated.domainXp).level;
+    for(let level=beforeDomain+1;level<=afterDomain;level++){
+      items.push({key:`domain-${level}`,title:'Niveau Musculation atteint !',details:[`Niveau ${level}`,`XP cumulées : ${fmt(updated.domainXp)}`]});
+    }
     for(const skill of skills){
-      const oldLevel=progressFromTotalXp(summary.skills[skill]??0).level;
-      const level=progressFromTotalXp(updated.skills[skill]??0).level;
-      if(level>oldLevel)details.push(`${titleCase(skill)} : niveau ${level}`);
+      const previous=progressFromTotalXp(summary.skills[skill]??0).level;
+      const current=progressFromTotalXp(updated.skills[skill]??0).level;
+      for(let level=previous+1;level<=current;level++){
+        items.push({key:`skill-${skill}-${level}`,title:'Compétence améliorée !',details:[`${titleCase(skill)} · niveau ${level}`]});
+      }
     }
-    const previousUnlocks=new Set(summary.unlocks.map(u=>u.id));
-    const awarded=updated.unlocks.filter(u=>!previousUnlocks.has(u.id));
-    for(const unlock of awarded){
-      const achievement=ACHIEVEMENTS.find(a=>a.id===unlock.id);
-      if(achievement)details.push(`Succès : ${achievement.title} (+${fmt(achievement.rewardXp)} XP)`);
+    const unlockedBefore=new Set(summary.unlocks.map(u=>u.id));
+    for(const unlocked of updated.unlocks.filter(u=>!unlockedBefore.has(u.id))){
+      const achievement=ACHIEVEMENTS.find(a=>a.id===unlocked.id);
+      if(achievement)items.push({key:`achievement-${unlocked.id}`,title:'Succès débloqué !',
+        details:[achievement.title,achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]});
     }
-    storeEntry(entry);
+    if(editingEntry)updateEntry(entry);
+    else storeEntry(entry);
     setEntries(next);
-    go('domain');
-    if(details.length)setCelebration({title:awarded.length?'Bravo, succès débloqué !':'Niveau supérieur !',details});
-    if(reminder.enabled)void scheduleMotivation(reminder,newLevel).catch(e=>console.warn('CorXP rappel',e));
+    setEditingEntry(null);
+    go(editingEntry?'dashboard':'domain');
+    if(items.length)setCelebrations(old=>[...old,...items]);
+    if(reminder.enabled)void scheduleMotivation(reminder,afterDomain).catch(e=>console.warn('CorXP rappel',e));
+  };
+  const beginEdit=(entry:ActivityEntry)=>{
+    setSessionInfo(null);setEditingEntry(entry);go('entry');
+  };
+  const cancelEntry=()=>{
+    const wasEditing=!!editingEntry;
+    setEditingEntry(null);go(wasEditing?'dashboard':'domain');
+  };
+  const removeEntry=(entry:ActivityEntry)=>{
+    Alert.alert('Supprimer cette saisie ?', 'Les séries, performances et XP seront recalculées. Cette action est irréversible.',[
+      {text:'Conserver',style:'cancel'},
+      {text:'Supprimer',style:'destructive',onPress:()=>{
+        try {
+          const next=entries.filter(e=>e.id!==entry.id);
+          calculateSummary(next);
+          deleteEntry(entry.id);
+          setEntries(next);
+          setSessionInfo(null);
+          if(reminder.enabled)void scheduleMotivation(reminder,progressFromTotalXp(calculateSummary(next).domainXp).level)
+            .catch(e=>console.warn('CorXP rappel',e));
+        } catch(e){Alert.alert('Suppression impossible',String(e))}
+      }}
+    ]);
   };
   const closeModal=()=>{setInfo(false);setExerciseInfo(null);setSessionInfo(null)};
   const section=(text:string)=><Text style={{color:p.text,fontSize:20,fontWeight:'900',marginTop:14,marginBottom:10}}>{text}</Text>;
