@@ -1,22 +1,17 @@
-# Périmètre fonctionnel — décisions retenues
+# CorXP — périmètre fonctionnel actuel
 
-CorXP est une application de progression personnelle inspirée des métiers/compétences de jeux vidéo, mais fondée sur les actions **réellement pratiquées**.
+Les spécifications fonctionnelles V1 détaillées et les décisions de gameplay validées figurent dans [PRODUCT_V1.md](PRODUCT_V1.md).
 
-## Règles validées
+## Règles de référence
 
-- Les **domaines** (ex. Musculation, Commerce) comprennent plusieurs compétences.
-- Les **saisies** sont des actions enregistrées avec des champs communs (ID, horodatages, domaine) et des données spécialisées par module.
-- Une saisie peut attribuer l'XP à **plusieurs compétences** via une répartition explicite.
-- Seule la pratique procure de l'XP ; les **succès** sont débloqués automatiquement à partir des performances, et ne donnent **pas** d'XP.
-- Musculation : XP bruts d'une série = charge en kg × répétitions, répartis entre les muscles selon des coefficients (somme 100 %).
-- La saisie en salle doit être rapide : exercices récents/favoris, dernière série préremplie, chrono de récupération, sessions reconstituées.
-- Les domaines partagent le moteur XP, mais disposent chacun de leurs écrans et outils spécialisés.
-- Widgets Android d'écran d'accueil : aperçu progression et éventuellement actions rapides.
-- V1 100 % locale, sans compte ni synchronisation ; export/import de sauvegarde souhaitable.
-- À terme : comptes et sauvegarde/synchronisation distante **possibles**, sans les construire dès maintenant.
+- V1 locale Android, domaine Musculation, 15 compétences musculaires et Cardio.
+- **Saisie** = opération de journalisation ; **séance** = agrégation de plusieurs saisies réalisées le même jour local.
+- Progression de tous les domaines et compétences : XP(n→n+1) = 100 × n^(1,01 + 2,627 / ln(n+1)), niveaux illimités.
+- Répartition d'effort propre à chaque exercice, 15 références musculaires conventionnelles et normalisation /100. Les paramètres sont versionnés et recalculables rétroactivement à partir de l'historique brut.
+- Cardio à 50/100/150 XP par minute suivant intensité, réparti entre cardio majoritaire et muscles minoritaires.
+- Exercices au poids du corps : pourcentage spécifique du poids de l'utilisateur (traction 100 %, pompes 60 %).
+- **Les succès attribuent de l'XP au domaine uniquement**, une seule fois, lors du déblocage.
+- Exercice illustré, rangé sous son muscle dominant. Domaines et succès illustrés également.
+- Deux thèmes : Dark RPG et Light organique.
 
-## Points volontairement non tranchés
-
-Courbe de niveaux, règles d'arrondi XP, métriques précises des niveaux globaux, conventions poids du corps, design définitif, exigences des widgets interactifs, synchronisation multi-appareils.
-
-Ces décisions seront prises avec le propriétaire du produit au fil des demandes, pas imposées par le socle technique.
+Les illustrations, les récompenses et les fractions de poids du corps sont ajustables ; ne pas présenter les parts d'effort ou les 10RM conventionnels comme des mesures anatomiques exactes.
