@@ -30,5 +30,8 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install
           grep -q 'getLaunchIntentForPackage' android/app/src/main/java/fr/louiscorbet/corxp/ProgressWidgetProvider.kt
+          grep -q 'getLaunchIntentForPackage' android/app/src/main/java/fr/louiscorbet/corxp/GlobalProgressWidgetProvider.kt
+          grep -q 'GlobalProgressWidget' android/app/src/main/expo-widgets-layout-registry.config.json || test -f android/app/src/main/java/fr/louiscorbet/corxp/GlobalProgressWidgetProvider.kt
+          test -f assets/icons/dark-monochrome.png
           test -f assets/icons/dark-foreground.png
           test -f assets/icons/ocean-foreground.png
