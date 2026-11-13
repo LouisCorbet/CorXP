@@ -27,6 +27,12 @@ try {
             Write-Host 'Synchronisation Expo Android (CMake 3.31.6 pour Windows).'
             & npx expo prebuild --platform android
             if ($LASTEXITCODE -ne 0) { throw 'Configuration Android Expo échouée' }
+            # Supprimer les caches natifs générés avec Ninja 1.10 avant de recompiler.
+            foreach ($folder in @('android\app\.cxx', 'android\app\build')) {
+                if (Test-Path $folder) {
+                    Remove-Item -LiteralPath $folder -Recurse -Force
+                }
+            }
         }
     }
 
