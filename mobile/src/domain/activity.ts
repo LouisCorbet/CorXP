@@ -7,7 +7,7 @@ export type EntryExercise = { id: string; exerciseId: string; sets: (StrengthSet
 export type ActivityEntry = {
   id: string; createdAt: string; localDay: string; bodyweightKg: number; items: EntryExercise[];
 };
-export type StoredProfile = { name: string; weightKg: number; avatar: string; theme: 'dark'|'earth'; favorites: string[] };
+export type StoredProfile = { name: string; weightKg: number; avatar: string; theme: 'dark'|'earth'|'ocean'|'forest'|'ember'|'neon'; favorites: string[] };
 export type Achievement = {
   id:string; title:string; description:string; tier:'bronze'|'argent'|'or'|'platine'|'emeraude'|'saphir'|'rubis'|'diamant';
   rewardXp:number; category:'regularite'|'performance'|'volume'|'variete'|'cardio';
