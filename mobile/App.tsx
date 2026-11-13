@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLE_REFERENCE_KG, type Skill } from './src/domain/musculation';
-import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry } from './src/data/activityStore';
+import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
+import { scheduleMotivation } from './src/services/reminders';
+import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture } from './src/components/Art';
@@ -17,11 +19,11 @@ const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).f
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
 const skills:Skill[]=[...Object.keys(MUSCLE_REFERENCE_KG) as Skill[],'cardio'];
-function Progress({xp,p}:{xp:number;p:UiPalette}){
+function Progress({xp,p,compact=false}:{xp:number;p:UiPalette;compact?:boolean}){
   const value=progressFromTotalXp(xp),percent=100*value.earnedInLevel/value.requiredForNext;
-  return <View style={{marginTop:8}}>
-    <View style={{height:10,backgroundColor:p.raised,borderRadius:8,overflow:'hidden'}}><View style={{height:'100%',width:`${percent}%`,backgroundColor:p.accent,borderRadius:8}}/></View>
-    <Text style={{color:p.muted,marginTop:7,fontSize:12}}>{fmt(value.earnedInLevel)} / {fmt(value.requiredForNext)} XP · {fmt(value.requiredForNext-value.earnedInLevel)} restantes</Text>
+  return <View style={{marginTop:compact?4:8}}>
+    <View style={{height:compact?7:10,backgroundColor:p.raised,borderRadius:8,overflow:'hidden'}}><View style={{height:'100%',width:`${percent}%`,backgroundColor:p.accent,borderRadius:8}}/></View>
+    <Text style={{color:p.muted,marginTop:compact?4:7,fontSize:compact?11:12}}>{fmt(value.earnedInLevel)} / {fmt(value.requiredForNext)} XP · {fmt(value.requiredForNext-value.earnedInLevel)} restantes</Text>
   </View>;
 }
 function Card({children,p}:{children:React.ReactNode;p:UiPalette}){
@@ -63,22 +65,34 @@ function AchievementList({p,summary}:{p:UiPalette;summary:Summary}){
     </View></Card>;
   })}</View>;
 }
+const SKILL_GROUPS:readonly {name:string;skills:Skill[]}[]=[
+  {name:'Haut du corps',skills:['pectoraux','epaules','dorsaux','trapezes','biceps','triceps','avant_bras']},
+  {name:'Tronc',skills:['abdominaux','obliques','lombaires']},
+  {name:'Bas du corps',skills:['quadriceps','ischio_jambiers','fessiers','adducteurs','mollets']},
+  {name:'Cardio',skills:['cardio']}
+];
 function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
   const [mode,setMode]=useState<'list'|'pie'>('list');
   const pieTotal=skills.reduce((n,m)=>n+(summary.skills[m]??0),0);
   const pie=Object.fromEntries(skills.map(m=>[m,pieTotal?100*(summary.skills[m]??0)/pieTotal:0]));
   return <View>
-    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:13,flexWrap:'wrap'}}>
-      <Text style={{color:p.text,fontSize:20,fontWeight:'900'}}>Compétences</Text>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:10,flexWrap:'wrap'}}>
+      <Text style={{color:p.text,fontSize:19,fontWeight:'900'}}>Compétences</Text>
       <View style={{flexDirection:'row'}}><Action p={p} small label="Liste" accent={mode==='list'} onPress={()=>setMode('list')}/><Action p={p} small label="Camembert" accent={mode==='pie'} onPress={()=>setMode('pie')}/></View>
     </View>
-    {mode==='list'?skills.map(skill=>{
-      const value=summary.skills[skill]??0,level=progressFromTotalXp(value);
-      return <View key={skill} style={{marginBottom:17}}>
-        <View style={{flexDirection:'row',justifyContent:'space-between'}}><Text style={{color:p.text,fontWeight:'700'}}>{titleCase(skill)}</Text><Text style={{color:p.accent,fontWeight:'800'}}>Niv. {level.level}</Text></View>
-        <Progress xp={value} p={p}/>
-      </View>;
-    }):<Card p={p}>
+    {mode==='list'?SKILL_GROUPS.map(group=><Card key={group.name} p={p}>
+      <Text style={{color:p.accent,fontWeight:'900',fontSize:16,marginBottom:12}}>{group.name}</Text>
+      {group.skills.map(skill=>{
+        const value=summary.skills[skill]??0,level=progressFromTotalXp(value);
+        return <View key={skill} style={{marginBottom:10}}>
+          <View style={{flexDirection:'row',justifyContent:'space-between'}}>
+            <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{titleCase(skill)}</Text>
+            <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>Niv. {level.level}</Text>
+          </View>
+          <Progress xp={value} p={p} compact/>
+        </View>;
+      })}
+    </Card>):<Card p={p}>
       <View style={{alignItems:'center',padding:12}}><MusclePie parts={pie} size={224} ink={p.text} background={p.card}/></View>
       <Text style={{color:p.muted,textAlign:'center',fontSize:12,marginBottom:10}}>Répartition des XP cumulées par compétence</Text>
       {skills.filter(s=>(summary.skills[s]??0)>0).map((skill,index)=><View key={skill} style={{flexDirection:'row',alignItems:'center',marginBottom:8,gap:8}}>
@@ -88,6 +102,20 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
       {pieTotal===0?<Text style={{color:p.muted,textAlign:'center'}}>Pas encore de données.</Text>:null}
     </Card>}
   </View>;
+}
+function Celebration({title,details,p,onClose}:{title:string;details:string[];p:UiPalette;onClose:()=>void}){
+  const scale=React.useRef(new Animated.Value(0.7)).current;
+  useEffect(()=>{Animated.spring(scale,{toValue:1,friction:5,tension:55,useNativeDriver:true}).start()},[scale]);
+  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+    <View style={{flex:1,justifyContent:'center',backgroundColor:'#000C',padding:22}}>
+      <Animated.View style={{backgroundColor:p.card,borderColor:p.accent,borderWidth:2,borderRadius:24,padding:24,alignItems:'center',transform:[{scale}]}}>
+        <Text style={{color:p.accent,fontSize:46,marginBottom:4}}>✦</Text>
+        <Text style={{color:p.text,fontSize:25,fontWeight:'900',textAlign:'center'}}>{title}</Text>
+        {details.map((d,i)=><Text key={i} style={{color:p.muted,fontSize:15,marginTop:11,textAlign:'center'}}>{d}</Text>)}
+        <View style={{marginTop:22}}><Action p={p} accent label="Continuer" onPress={onClose}/></View>
+      </Animated.View>
+    </View>
+  </Modal>;
 }
 function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
   const values=[...sessions.slice(0,7)].reverse();
