@@ -28,7 +28,7 @@ export function Action({label,onPress,p,accent=false,small=false}:{label:string;
     {({pressed})=><Text style={{color:pressed?(accent?p.bg:p.accent):(accent?p.bg:p.text),fontWeight:'800',fontSize:small?13:15}}>{label}</Text>}
   </Pressable>;
 }
-export function ExercisePicker({p,onChoose,onInfo,favorites=[],recent=[]}:{p:UiPalette;onChoose:(ex:Exercise)=>void;onInfo?:(ex:Exercise)=>void;favorites?:string[];recent?:string[]}){
+export function ExercisePicker({p,onChoose,onInfo,onCancel,favorites=[],recent=[]}:{p:UiPalette;onChoose:(ex:Exercise)=>void;onInfo?:(ex:Exercise)=>void;onCancel?:()=>void;favorites?:string[];recent?:string[]}){
   const [zone,setZone]=useState('');
   const [muscle,setMuscle]=useState('');
   const [search,setSearch]=useState('');
@@ -54,12 +54,13 @@ export function ExercisePicker({p,onChoose,onInfo,favorites=[],recent=[]}:{p:UiP
     </View>:!muscle?<View>
       <Text style={{color:p.text,fontWeight:'800',marginVertical:10}}>{zone} · Choisir un groupe</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap'}}>{ZONES[zone].map(m=>mini(titleCase(m),()=>setMuscle(m)))}</View>
-      <Action p={p} label="← Zones" onPress={()=>setZone('')} small/>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Action p={p} label="← Zones" onPress={()=>setZone('')} small/>{onCancel?<Action p={p} label="Annuler" small onPress={onCancel}/>:null}</View>
     </View>:<View>
       <Text style={{color:p.text,fontWeight:'800',marginVertical:10}}>{titleCase(muscle)} · Exercice</Text>
       {list.map(card)}
-      <Action p={p} label="← Groupes" onPress={()=>setMuscle('')} small/>
+      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><Action p={p} label="← Groupes" onPress={()=>setMuscle('')} small/>{onCancel?<Action p={p} label="Annuler" small onPress={onCancel}/>:null}</View>
     </View>}
+    {(!zone||search.trim())&&onCancel?<View style={{alignItems:'flex-end',marginTop:6}}><Action p={p} label="Annuler" small onPress={onCancel}/></View>:null}
     {!!search.trim()&&list.length===0?<Text style={{color:p.muted}}>Aucun exercice trouvé.</Text>:null}
   </View>;
 }
