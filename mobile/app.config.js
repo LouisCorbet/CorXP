@@ -22,6 +22,7 @@ module.exports = {
       versionCode
     },
     plugins: [
+      'expo-notifications',
       // Masquer la barre de navigation dès l'ouverture de l'application Android.
       // Le geste système permet toujours de la faire réapparaître temporairement.
       ['expo-navigation-bar', { hidden: true }],
