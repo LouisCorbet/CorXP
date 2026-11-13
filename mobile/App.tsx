@@ -272,7 +272,10 @@ export default function App(){
     <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
       {screen!=='home'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:16}}>
         <Action p={p} small label="← Retour" onPress={()=>{
-          if(screen==='entry')cancelEntry();
+          if(screen==='entry')Alert.alert('Annuler la saisie ?', 'Tes modifications non enregistrées seront perdues.', [
+            {text:'Continuer',style:'cancel'},
+            {text:'Annuler la saisie',style:'destructive',onPress:cancelEntry}
+          ]);
           else go(screen==='profile'||screen==='domain'?'home':'domain');
         }}/>
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
@@ -396,10 +399,18 @@ export default function App(){
     </ModalFrame>
     <ModalFrame visible={!!sessionInfo} onClose={closeModal} p={p}>
       {sessionInfo?<View>
-        <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`} sub={`${sessionInfo.entries.length} saisie(s) · ${sessionInfo.exercises} exercices · ${sessionInfo.sets} séries`}/>
+        <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`}/>
+        <Text style={{color:p.muted,marginBottom:10}}>{sessionInfo.entries.length} saisie(s) · {sessionInfo.exercises} exercices · {sessionInfo.sets} séries</Text>
         <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
         {sessionInfo.entries.map((entry,i)=><View key={entry.id}>
           {section(`Saisie ${i+1} · ${new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`)}
+          <View style={{flexDirection:'row',justifyContent:'flex-end',marginBottom:8}}>
+            <Action p={p} small label="✎ Modifier" onPress={()=>beginEdit(entry)}/>
+            <Pressable onPress={()=>removeEntry(entry)}
+              style={({pressed})=>({paddingHorizontal:12,paddingVertical:9,margin:3,borderRadius:10,backgroundColor:pressed?'#83212C':'#B52B37'})}>
+              <Text style={{color:'#FFFFFF',fontSize:13,fontWeight:'800'}}>Supprimer</Text>
+            </Pressable>
+          </View>
           {entry.items.map(item=><Card p={p} key={item.id}>
             <Text style={{color:p.text,fontWeight:'800',fontSize:16,marginBottom:8}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
             {item.sets.map((set,index)=><Text key={set.id} style={{color:p.muted,marginBottom:4}}>
