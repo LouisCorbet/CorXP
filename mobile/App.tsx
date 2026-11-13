@@ -8,7 +8,7 @@ import { progressFromTotalXp, MUSCLE_REFERENCE_KG, type Skill } from './src/doma
 import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry } from './src/data/activityStore';
 import ProgressWidget from './src/widgets/ProgressWidget';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
-import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor } from './src/components/Art';
+import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard';
@@ -174,7 +174,8 @@ export default function App(){
       {screen!=='home'?<View style={{alignItems:'flex-start',marginBottom:12}}><Action p={p} small label="← Retour" onPress={()=>go(screen==='profile'||screen==='domain'?'home':'domain')}/></View>:null}
       {screen==='home'?<View>
         <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:'La vie est un RPG.'}/>
-        <Pressable onPress={()=>go('domain')} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5}}>
+        <Pressable onPress={()=>go('domain')} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden'}}>
+          {profile.theme==='earth'?<View pointerEvents="none" style={{position:'absolute',top:0,right:0,opacity:0.75}}><PaperTexture/></View>:null}
           <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
             <DomainArt size={92} accent={p.accent} ink={p.text}/>
             <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Musculation</Text>
