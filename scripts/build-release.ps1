@@ -1,12 +1,14 @@
 param(
     [Parameter(Mandatory=$true)][string]$Version,
-    [Parameter(Mandatory=$true)][int]$VersionCode
+    [Parameter(Mandatory=$true)][int]$VersionCode,
+    [switch]$UseDebugSigning
 )
 $ErrorActionPreference = 'Stop'
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version attendue : x.y.z' }
 if ($VersionCode -lt 1) { throw 'VersionCode doit être supérieur à 0' }
 
+if (-not $UseDebugSigning) {
 # Configuration locale persistante. Les secrets sont chiffrés par Windows DPAPI
 # pour l'utilisateur Windows courant, sur cette machine.
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -73,11 +75,15 @@ if ($changed) {
     Write-Host "Configuration de signature enregistrée : $signingFile"
 }
 
+}
+
+$env:CORXP_USE_DEBUG_SIGNING = if ($UseDebugSigning) { '1' } else { '0' }
 $env:CORXP_VERSION = $Version
 $env:CORXP_VERSION_CODE = "$VersionCode"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $mobile = Join-Path $repoRoot 'mobile'
-$dest = Join-Path $repoRoot "dist\CorXP-$Version.apk"
+$apkSuffix = if ($UseDebugSigning) { "-test" } else { "" }
+$dest = Join-Path $repoRoot "dist\CorXP-$Version$apkSuffix.apk"
 
 Push-Location $mobile
 try {
@@ -107,7 +113,11 @@ try {
     Copy-Item $apk $dest -Force
 
     Write-Host "APK prêt : $dest"
-    Write-Host 'Vérifier la signature et tester une mise à jour conservant les données avant publication.'
+    if ($UseDebugSigning) {
+        Write-Host 'APK autonome de test signe avec la cle Android debug ; ne pas publier.'
+    } else {
+        Write-Host 'Verifier la signature et tester une mise a jour conservant les donnees avant publication.'
+    }
 }
 finally {
     Pop-Location
