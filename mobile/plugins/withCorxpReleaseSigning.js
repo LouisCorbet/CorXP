@@ -42,7 +42,9 @@ module.exports = function withCorxpReleaseSigning(config) {
     if (!/signingConfig\s+signingConfigs\.debug/.test(releaseAndAfter)) {
       throw new Error('CorXP : signature attendue introuvable dans release');
     }
-    releaseAndAfter = releaseAndAfter.replace(/signingConfig\s+signingConfigs\.debug/, 'signingConfig signingConfigs.release');
+    if (process.env.CORXP_USE_DEBUG_SIGNING !== '1') {
+      releaseAndAfter = releaseAndAfter.replace(/signingConfig\s+signingConfigs\.debug/, 'signingConfig signingConfigs.release');
+    }
     suffix = before + releaseAndAfter;
     config.modResults.contents = prefix + suffix;
     return config;
