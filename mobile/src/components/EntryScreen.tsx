@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { type ActivityEntry, type EntryExercise, type StrengthSet, type TimedSet, localCalendarDay, newId, isTimedSet } from '../domain/activity';
+import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { type ActivityEntry, type EntryExercise, type StrengthSet, type TimedSet, localCalendarDay, newId, isTimedSet, calculateEntry } from '../domain/activity';
 import { type Exercise, getExercise } from '../domain/exercises';
 import { Action, ExercisePicker, type UiPalette } from './ExercisePicker';
 import { ExerciseArt } from './Art';
@@ -58,9 +58,9 @@ function RestTimer({p}:{p:UiPalette}){
     <Action p={p} label="↺" small onPress={()=>{setRunning(false);setRemaining(60)}}/>
   </View>;
 }
-export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[]}){
-  const [items,setItems]=useState<EntryExercise[]>([]);
-  const [picking,setPicking]=useState(true),[edit,setEdit]=useState<NumericEdit|null>(null),[busy,setBusy]=useState(false);
+export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents,editing}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[];editing?:ActivityEntry|null}){
+  const [items,setItems]=useState<EntryExercise[]>(editing?.items??[]);
+  const [picking,setPicking]=useState(!editing),[edit,setEdit]=useState<NumericEdit|null>(null),[busy,setBusy]=useState(false);
   const updateItem=(id:string,fn:(item:EntryExercise)=>EntryExercise)=>setItems(prev=>prev.map(item=>item.id===id?fn(item):item));
   const updateSet=(itemId:string,setId:string,modify:(s:StrengthSet|TimedSet)=>StrengthSet|TimedSet)=>updateItem(itemId,item=>({...item,sets:item.sets.map(set=>set.id===setId?modify(set):set)}));
   const defaultSet=(ex:Exercise):StrengthSet|TimedSet=>{
@@ -84,16 +84,25 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
   };
   const numberControl=(itemId:string,s:StrengthSet|TimedSet,field:'reps'|'weightKg'|'seconds',label:string,step:number)=>{
     const val=Number(s[field as keyof typeof s]??0),shown=field==='seconds'?val/60:val;
-    return <View style={{alignItems:'center',flex:1}}>
-      <Text style={{color:p.muted,fontSize:11,marginBottom:3}}>{label}</Text>
-      <View style={{flexDirection:'row',alignItems:'center'}}>
-        <Action p={p} small label="−" onPress={()=>adjust(itemId,s,field,-step)}/>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Éditer ${label}`} onPress={()=>numeric(itemId,s,field,label)} style={{paddingHorizontal:7,paddingVertical:13,minWidth:41,alignItems:'center'}}>
-          <Text style={{color:p.text,fontSize:17,fontWeight:'800'}}>{Math.round(shown*100)/100}</Text>
-        </Pressable>
-        <Action p={p} small label="+" onPress={()=>adjust(itemId,s,field,step)}/>
-      </View>
+    return <View style={{alignItems:'center',flex:1,minWidth:74}}>
+      <Text style={{color:p.muted,fontSize:10,marginBottom:1}}>{label}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Augmenter ${label}`}
+        onPress={()=>adjust(itemId,s,field,step)} style={({pressed})=>({backgroundColor:pressed?p.line:p.raised,borderRadius:7,minWidth:66,alignItems:'center',paddingVertical:3})}>
+        <Text style={{color:p.accent,fontWeight:'900',fontSize:15}}>+</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Éditer ${label}`} onPress={()=>numeric(itemId,s,field,label)}
+        style={{paddingVertical:3,paddingHorizontal:4,minWidth:66,alignItems:'center'}}>
+        <Text style={{color:p.text,fontSize:16,fontWeight:'900'}}>{Math.round(shown*100)/100}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Diminuer ${label}`}
+        onPress={()=>adjust(itemId,s,field,-step)} style={({pressed})=>({backgroundColor:pressed?p.line:p.raised,borderRadius:7,minWidth:66,alignItems:'center',paddingVertical:3})}>
+        <Text style={{color:p.accent,fontWeight:'900',fontSize:15}}>−</Text>
+      </Pressable>
     </View>;
+  };
+  const xpForItem=(item:EntryExercise)=>{
+    try{return calculateEntry({id:'preview',createdAt:'',localDay:'',bodyweightKg:editing?.bodyweightKg??bodyweightKg,items:[item]}).domainXp}
+    catch{return 0}
   };
   const commit=()=>{
     if(busy)return;
@@ -101,52 +110,50 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     const active=items.map(i=>({...i,sets:i.sets.filter(s=>isTimedSet(s)?s.seconds>0:s.reps>0)})).filter(i=>i.sets.length);
     if(!active.length){Alert.alert('Saisie vide','Ajoute un exercice et au moins une série.');return;}
     const now=new Date();
-    const entry:ActivityEntry={id:newId(),createdAt:now.toISOString(),localDay:localCalendarDay(now),bodyweightKg,items:active};
+    const entry:ActivityEntry=editing?{...editing,items:active}:{id:newId(),createdAt:now.toISOString(),localDay:localCalendarDay(now),bodyweightKg,items:active};
     setBusy(true);
     try{onCommit(entry);}catch(err){setBusy(false);Alert.alert('Erreur d’enregistrement',String(err));}
   };
+  const confirmCancel=()=>Alert.alert('Annuler la saisie ?',editing?'Les modifications non enregistrées seront perdues.':'Toutes les séries non enregistrées seront perdues.',[
+    {text:'Continuer la saisie',style:'cancel'},
+    {text:'Annuler la saisie',style:'destructive',onPress:onCancel}
+  ]);
   return <View style={{gap:12}}>
     <RestTimer p={p}/>
-    <Text style={{color:p.text,fontSize:24,fontWeight:'900',marginTop:10}}>Nouvelle saisie</Text>
-    <Text style={{color:p.muted}}>Tu peux enregistrer plusieurs saisies dans la journée. Elles formeront une seule séance dans l’historique.</Text>
     {items.map(item=>{
       const ex=getExercise(item.exerciseId)!;
       return <View key={item.id} style={{backgroundColor:p.card,borderRadius:17,borderWidth:1,borderColor:p.line,padding:12,marginBottom:5}}>
         <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:12}}>
           <ExerciseArt id={ex.id} label={ex.name} kind={ex.kind} size={51} accent={p.accent} ink={p.text}/>
           <View style={{flex:1}}><Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{ex.name}</Text>
+            <Text style={{color:p.accent,fontSize:12,fontWeight:'900',marginTop:3}}>+{xpForItem(item).toLocaleString('fr-FR',{maximumFractionDigits:2})} XP</Text>
             {ex.kind==='bodyweight'?<Text style={{color:p.muted,fontSize:11}}>Charge : {Math.round(bodyweightKg*(ex.bodyweightFraction??1)*10)/10} kg de poids corporel + lest</Text>:null}
           </View>
           <Pressable onPress={()=>onToggleFavorite(ex.id)} style={{padding:6}}><Text style={{color:p.accent,fontSize:23}}>{favorites.includes(ex.id)?'★':'☆'}</Text></Pressable>
           <Pressable onPress={()=>setItems(old=>old.filter(i=>i.id!==item.id))} style={{padding:6}}><Text style={{color:p.muted,fontSize:20}}>×</Text></Pressable>
         </View>
-        {item.sets.map((set,index)=><View key={set.id} style={{paddingVertical:7,borderTopWidth:index?1:0,borderColor:p.line}}>
-          <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-            <Text style={{color:p.muted,fontWeight:'700'}}>#{index+1}</Text>
-            <Pressable onPress={()=>updateItem(item.id,it=>({...it,sets:it.sets.filter(s=>s.id!==set.id)}))} style={{padding:6}}>
-              <Text style={{color:p.muted}}>Suppr.</Text>
-            </Pressable>
-          </View>
-          <View style={{flexDirection:'row',justifyContent:'space-around',alignItems:'center'}}>
-            {isTimedSet(set)?<>
-              {numberControl(item.id,set,'seconds','Minutes',30)}
-              {ex.kind==='cardio'?<View style={{flex:1}}>
-                <Text style={{color:p.muted,fontSize:11,textAlign:'center'}}>Intensité</Text>
-                <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center'}}>
-                  {(['low','medium','high'] as const).map((intensity)=><Pressable key={intensity}
-                    onPress={()=>updateSet(item.id,set.id,s=>({...s,intensity}))}
-                    style={{padding:7,backgroundColor:(set.intensity??'medium')===intensity?p.accent:p.raised,margin:2,borderRadius:7}}>
-                    <Text style={{fontSize:11,fontWeight:'700',color:(set.intensity??'medium')===intensity?p.bg:p.text}}>
-                      {{low:'Bas',medium:'Moyen',high:'Haut'}[intensity]}
-                    </Text>
-                  </Pressable>)}
-                </View>
-              </View>:null}
-            </>:<>
-              {numberControl(item.id,set,'reps','Répétitions',1)}
-              {numberControl(item.id,set,'weightKg',ex.kind==='bodyweight'?'Lest (kg)':'Charge (kg)',2.5)}
-            </>}
-          </View>
+        {item.sets.map((set,index)=><View key={set.id} style={{borderTopWidth:index?1:0,borderColor:p.line,paddingVertical:5,flexDirection:'row',alignItems:'center',gap:4}}>
+          <Text style={{color:p.muted,fontWeight:'800',width:27}}>#{index+1}</Text>
+          {isTimedSet(set)?<>
+            {numberControl(item.id,set,'seconds','Minutes',60)}
+            {ex.kind==='cardio'?<View style={{flex:1,justifyContent:'center'}}>
+              <Text style={{color:p.muted,fontSize:10,textAlign:'center'}}>Intensité</Text>
+              <View style={{flexDirection:'row',justifyContent:'center',flexWrap:'wrap'}}>
+                {(['low','medium','high'] as const).map(intensity=><Pressable key={intensity}
+                  onPress={()=>updateSet(item.id,set.id,s=>({...s,intensity}))}
+                  style={{paddingHorizontal:7,paddingVertical:8,backgroundColor:(set.intensity??'medium')===intensity?p.accent:p.raised,margin:2,borderRadius:7}}>
+                  <Text style={{fontSize:10,fontWeight:'800',color:(set.intensity??'medium')===intensity?p.bg:p.text}}>
+                    {{low:'Bas',medium:'Moy',high:'Haut'}[intensity]}
+                  </Text>
+                </Pressable>)}
+              </View>
+            </View>:null}
+          </>:<>
+            {numberControl(item.id,set,'reps','Reps',1)}
+            {numberControl(item.id,set,'weightKg',ex.kind==='bodyweight'?'Lest (kg)':'Charge (kg)',1)}
+          </>}
+          <Pressable accessibilityLabel={`Supprimer série ${index+1}`} onPress={()=>updateItem(item.id,it=>({...it,sets:it.sets.filter(s=>s.id!==set.id)}))}
+            style={{padding:8}}><Text style={{color:p.muted,fontSize:19}}>×</Text></Pressable>
         </View>)}
         <Action label="+ Ajouter une série" p={p} onPress={()=>updateItem(item.id,it=>({...it,sets:[...it.sets,defaultSet(ex)]}))}/>
       </View>;
@@ -157,8 +164,11 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
 
     </View>:<Action p={p} label="+ Ajouter un exercice" onPress={()=>setPicking(true)}/>}
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
-      <View style={{flex:1}}><Action p={p} label="Annuler" onPress={onCancel}/></View>
-      {items.length>0?<View style={{flex:1}}><Action p={p} accent label={busy?'Enregistrement…':'Valider'} onPress={commit}/></View>:null}
+      <View style={{flex:1,marginRight:4}}><Pressable onPress={confirmCancel}
+  style={({pressed})=>({backgroundColor:pressed?'#8D2020':'#B52B37',paddingVertical:13,paddingHorizontal:5,borderRadius:11,alignItems:'center'})}>
+  <Text style={{color:'#FFFFFF',fontWeight:'900',fontSize:13}}>Annuler la saisie</Text>
+</Pressable></View>
+      {items.length>0?<View style={{flex:1}}><Action p={p} accent label={busy?'Enregistrement…':editing?'Enregistrer':'Valider'} onPress={commit}/></View>:null}
     </View>
     <NumericPad edit={edit} onClose={()=>setEdit(null)} p={p}/>
   </View>;
