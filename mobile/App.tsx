@@ -107,6 +107,7 @@ function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;on
   const [tab,setTab]=useState<'sessions'|'records'>('sessions'),[filter,setFilter]=useState<Exercise|null>(null),[reps,setReps]=useState<number|null>(null),[picker,setPicker]=useState(false);
   const sessions=groupSessions(summary);
   const records=summary.records.filter(r=>(!filter||r.exerciseId===filter.id)&&(reps===null||r.reps===reps)).sort((a,b)=>a.exerciseId.localeCompare(b.exerciseId)||a.reps-b.reps);
+  const timedRecords=summary.timedRecords.filter(r=>!filter||r.exerciseId===filter.id).sort((a,b)=>a.exerciseId.localeCompare(b.exerciseId));
   const repOptions=[...new Set(summary.records.filter(r=>!filter||r.exerciseId===filter.id).map(r=>r.reps))].sort((a,b)=>a-b);
   return <View>
     <View style={{flexDirection:'row',marginBottom:18}}><Action p={p} label="Mes séances" accent={tab==='sessions'} onPress={()=>setTab('sessions')}/><Action p={p} label="Mes perfs" accent={tab==='records'} onPress={()=>setTab('records')}/></View>
@@ -127,7 +128,13 @@ function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;on
         <Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{getExercise(r.exerciseId)?.name??r.exerciseId}</Text>
         <Text style={{color:p.accent,marginTop:6,fontSize:20,fontWeight:'800'}}>{fmt(r.weightKg)} kg × {r.reps} reps</Text>
         <Text style={{color:p.muted,marginTop:4}}>Record du {dateLabel(r.date)}</Text>
-      </Card>):<Text style={{color:p.muted}}>Aucune performance pour ces filtres.</Text>}
+      </Card>):null}
+      {reps===null?timedRecords.map(r=><Card p={p} key={`timed-${r.exerciseId}`}>
+        <Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{getExercise(r.exerciseId)?.name??r.exerciseId}</Text>
+        <Text style={{color:p.accent,marginTop:6,fontSize:20,fontWeight:'800'}}>{fmt(r.seconds/60)} minutes</Text>
+        <Text style={{color:p.muted,marginTop:4}}>Record du {dateLabel(r.date)}{r.intensity?' · '+({low:'basse',medium:'moyenne',high:'haute'}[r.intensity]):''}</Text>
+      </Card>):null}
+      {!records.length&&(!timedRecords.length||reps!==null)?<Text style={{color:p.muted}}>Aucune performance pour ces filtres.</Text>:null}
     </View>}
   </View>;
 }
