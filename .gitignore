@@ -4,3 +4,5 @@ dist/
 *.keystore
 *.jks
 .DS_Store
+
+mobile/build.log
