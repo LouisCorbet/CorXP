@@ -134,7 +134,7 @@ Choisir à nouveau **1**.
 | Scripts `.ps1` bloqués par PowerShell | Après vérification du script, lancer ponctuellement `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\corxp.ps1` |
 | Erreur Expo/Gradle/widget | Conserver **l'erreur complète** : le premier build réel peut révéler des problèmes de configuration |
 
-## Menu de livraison : seulement deux actions
+## Menu de livraison : trois actions
 
 ```powershell
 .\scripts\corxp.ps1
@@ -144,8 +144,9 @@ Choisir à nouveau **1**.
 |---|---|
 | **1. Compiler et tester** | Build de développement installé sur ton téléphone ; **aucune publication** |
 | **2. Compiler et publier** | Nouveau build release autonome signé, numéro de version et changelog automatiques, APK envoyé sur le serveur par SSH |
+| **3. Compiler uniquement** | APK release autonome signé dans `dist/CorXP-<version>.apk`, sans ADB ni publication SSH ; version et versionCode demandés (valeurs par défaut 0.1.0 et 1) |
 
-Les deux compilations sont **indépendantes**. L'option 2 exige en plus une **clé de signature Android** sauvegardée sur le PC et l'accès SSH au serveur. Voir [guide de publication](docs/RELEASE.md).
+Les compilations sont **indépendantes**. L'option 2 exige en plus une **clé de signature Android** sauvegardée sur le PC et l'accès SSH au serveur. Voir [guide de publication](docs/RELEASE.md).
 
 ## Serveur de téléchargement (indépendant du PC)
 
