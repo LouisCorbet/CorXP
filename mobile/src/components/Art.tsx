@@ -15,21 +15,108 @@ export function DomainArt({size=76,accent='#B6A4FF',ink='#F7F4FF'}:ArtProps){
     <Path d="M38 67 L50 76 L62 67" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round"/>
   </Svg>;
 }
-export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='weighted',label=''}:ArtProps){
-  const h=hash(id),a=h%4,b=(h>>>4)%4;
+/** Illustrations liées à la biomécanique du mouvement, pas une image répétée. */
+export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='weighted'}:ArtProps){
+  const h=hash(id),left=h%2===0;
+  const cardioBike=/velo|elliptique/.test(id);
+  const cardioRun=/course|tapis|marche|stair|hiit|corde/.test(id);
+  const cardioSwim=/natation/.test(id);
+  const cardioRow=/rameur/.test(id);
+  const bench=/^dc-|fly-|pec-deck|pompes/.test(id);
+  const pull=/traction|tirage-vertical|pullover/.test(id);
+  const row=/rowing|tirage-horizontal|face-pull/.test(id);
+  const curls=/curl|flexion-poignets|extension-poignets/.test(id);
+  const press=/^dm-|elevations|oiseau|shrugs|tirage-menton/.test(id);
+  const legs=/squat|presse-cuisses|leg-extension|fentes|mollets|stair/.test(id);
+  const hinge=/sdterre|good-morning|hip-thrust|glute|kickback|extensions-lombaires/.test(id);
+  const plank=/gainage|bird-dog/.test(id);
+  const abs=/crunch|releves-jambes|russian-twist|woodchopper/.test(id);
+  const bars=/barre/.test(id);
+  const machine=/machine|poulie|presse|pec-deck/.test(id);
+  const person=(x:number,y:number)=><G>
+    <Circle cx={x} cy={y} r="7" fill={accent}/>
+    <Path d={`M${x} ${y+8} V${y+32}`} stroke={ink} strokeWidth="6" strokeLinecap="round"/>
+  </G>;
   return <Svg width={size} height={size} viewBox="0 0 100 100">
-    <Rect x="2" y="2" width="96" height="96" rx="21" fill={accent} opacity={0.12}/>
-    <Circle cx={a*3+45} cy={18+b} r="10" fill="none" stroke={accent} strokeWidth="5"/>
-    <Path d={kind==='cardio'?'M23 68 L41 46 L58 60 L76 31 M18 76 H82':kind==='timed'?'M35 24 H65 M50 24 V32 M50 32 A27 27 0 1 1 49.9 32 M50 45 V59 L64 68':'M24 60 L39 46 L58 55 L74 43 M20 79 L31 66 M69 65 L80 79'} fill="none" stroke={ink} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"/>
-    {kind==='weighted'||kind==='bodyweight'?<G>
-      <Line x1="17" y1="44" x2="82" y2="44" stroke={accent} strokeWidth="4"/>
-      <Rect x="17" y="34" width={8+a*1.5} height="20" rx="2" fill={accent}/>
-      <Rect x="74" y="34" width={8+a*1.5} height="20" rx="2" fill={accent}/>
-    </G>:null}
-    <SvgText x="50" y="94" fill={ink} fontSize="10" fontWeight="bold" textAnchor="middle">{(label||id).slice(0,12).toUpperCase()}</SvgText>
+    <Rect x="2" y="2" width="96" height="96" rx="19" fill={accent} opacity={0.1}/>
+    {cardioBike?<G>
+      <Circle cx="26" cy="72" r="16" stroke={accent} strokeWidth="4" fill="none"/>
+      <Circle cx="75" cy="72" r="16" stroke={accent} strokeWidth="4" fill="none"/>
+      <Path d="M26 72 L44 46 L61 72 L26 72 M44 46 L55 44 M61 72 L75 72 L64 46 M60 46 H70" stroke={ink} strokeWidth="4" fill="none"/>
+      {person(45,20)}<Path d="M45 54 L61 60 M45 54 L32 68" stroke={accent} strokeWidth="5"/>
+    </G>:cardioRun?<G>{person(50,17)}
+      <Path d="M50 50 L32 64 L18 59 M50 50 L66 65 L83 78 M50 35 L71 40 L82 32 M50 35 L29 43" stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round"/>
+      <Path d="M14 88 H87" stroke={accent} strokeWidth="4"/>
+    </G>:cardioSwim?<G>{person(35,30)}
+      <Path d="M36 54 Q50 44 65 52 L80 47 M37 41 L17 55 M10 69 Q20 59 30 69 T50 69 T70 69 T90 69 M10 81 Q20 71 30 81 T50 81 T70 81 T90 81" stroke={ink} strokeWidth="5" fill="none"/>
+    </G>:cardioRow?<G>
+      <Path d="M15 79 H88 M24 71 L65 71" stroke={accent} strokeWidth="5"/>
+      {person(45,28)}<Path d="M45 61 L65 72 M45 56 L23 48 M65 72 L82 72" stroke={ink} strokeWidth="5" fill="none"/>
+    </G>:plank?<G><Circle cx="25" cy="45" r="8" fill={accent}/>
+      <Path d="M32 51 L70 55 L83 78 M38 54 L32 76 M70 55 L79 76 M15 82 H88" stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round"/>
+    </G>:bench?<G>
+      <Path d="M15 78 H86 M30 71 H69 M37 71 L29 88 M60 71 L70 88" stroke={accent} strokeWidth="5" fill="none"/>
+      <Circle cx="26" cy="56" r="7" fill={accent}/>
+      <Path d="M33 58 H64 L77 72 M43 56 L43 33 M63 56 L63 33" stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round"/>
+      <Path d="M19 29 H86" stroke={accent} strokeWidth={bars?5:3}/><Rect x="18" y="21" width={5} height="16" fill={accent}/><Rect x="81" y="21" width={5} height="16" fill={accent}/>
+    </G>:pull?<G>
+      <Path d="M13 19 H87" stroke={accent} strokeWidth="6" strokeLinecap="round"/>
+      {person(50,27)}<Path d="M50 57 L35 81 M50 57 L65 81 M48 43 L25 19 M52 43 L75 19" stroke={ink} strokeWidth="5" fill="none" strokeLinecap="round"/>
+    </G>:legs?<G>{person(50,20)}
+      <Path d={left?"M50 53 L35 69 L20 69 M50 53 L72 66 L76 86":"M50 53 L28 67 L31 84 M50 53 L69 70 L85 72"} stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round"/>
+      <Path d="M50 44 L28 37 M50 44 L72 37 M16 38 H84" stroke={accent} strokeWidth="5" fill="none"/>
+    </G>:curls?<G>{person(50,18)}
+      <Path d="M50 54 L35 79 M50 54 L65 79 M50 37 L28 50 L34 32 M50 37 L72 50 L66 32" stroke={ink} strokeWidth="5" fill="none" strokeLinecap="round"/>
+      <Path d="M23 29 H44 M58 29 H79" stroke={accent} strokeWidth="5"/>
+    </G>:press?<G>{person(50,20)}
+      <Path d="M50 54 L35 81 M50 54 L65 81 M50 36 L28 30 L27 16 M50 36 L72 30 L73 16 M17 13 H83" stroke={ink} strokeWidth="5" fill="none" strokeLinecap="round"/>
+      <Path d="M16 13 H84" stroke={accent} strokeWidth="6"/>
+    </G>:row||hinge?<G>{person(47,23)}
+      <Path d="M47 48 L66 57 L81 78 M50 49 L35 74 M47 34 L28 46 L20 65" stroke={ink} strokeWidth="5" fill="none" strokeLinecap="round"/>
+      <Path d="M14 65 H39 M12 60 V71 M41 60 V71" stroke={accent} strokeWidth="4"/>
+    </G>:abs?<G>{person(26,36)}
+      <Path d="M30 49 L51 65 L75 66 M51 65 L72 83 M35 54 L46 40 M18 84 H86" stroke={ink} strokeWidth="6" fill="none" strokeLinecap="round"/>
+    </G>:<G>{person(49,22)}<Path d="M49 55 L32 82 M49 55 L67 82 M49 37 L25 47 M49 37 L74 47" stroke={ink} strokeWidth="6" fill="none"/></G>}
+    {machine?<Path d="M10 13 V89 M90 13 V89 M10 13 H90" stroke={accent} strokeWidth="2" opacity={0.55} fill="none"/>:null}
+    {kind==='cardio'&&!cardioBike&&!cardioRun&&!cardioSwim&&!cardioRow?<Circle cx="75" cy="23" r="9" fill={accent} opacity={0.65}/>:null}
   </Svg>;
 }
 
+export function AvatarArt({id,size=56}:{id:string;size?:number}){
+  const variant=['warrior','mage','ranger','athlete','monk','alchemist'].includes(id)?id:'warrior';
+  const skin=variant==='ranger'?'#B67753':variant==='monk'?'#D49A70':'#E0B08A';
+  const outfit=variant==='mage'?'#6E69BD':variant==='ranger'?'#477A61':variant==='athlete'?'#2D9DAC':variant==='monk'?'#D9A449':variant==='alchemist'?'#9B6B53':'#7A8BAA';
+  return <Svg width={size} height={size} viewBox="0 0 100 100">
+    <Circle cx="50" cy="50" r="48" fill={outfit} opacity={0.2}/>
+    <Path d="M12 94 Q15 67 40 64 L60 64 Q86 67 88 94Z" fill={outfit}/>
+    <Rect x="43" y="57" width="14" height="18" rx="4" fill={skin}/>
+    <EllipseFace skin={skin}/>
+    <Path d={variant==='mage'?'M17 38 L50 4 L81 38 L63 32 L68 45 H31 L36 32 Z':variant==='warrior'?'M26 31 L38 13 L50 20 L62 13 L74 31 L70 44 H30Z':variant==='ranger'?'M22 26 Q50 1 78 26 L86 33 H14Z':variant==='monk'?'M20 37 Q25 8 50 10 Q75 8 80 37 L72 35 L65 23 Q50 30 35 23 L28 35Z':variant==='alchemist'?'M25 35 L29 13 L71 13 L75 35Z':'M25 32 Q50 12 75 32 L70 37 Q50 23 30 37Z'} fill={outfit}/>
+    {variant==='warrior'?<Path d="M20 43 H80 L75 54 H25Z" fill="#ADBFC8" opacity={0.8}/>:null}
+    {variant==='athlete'?<Path d="M29 65 L38 78 L50 73 L62 78 L71 65" stroke="#E0F3FF" strokeWidth="5" fill="none"/>:null}
+    <Path d="M39 47 H45 M55 47 H61" stroke="#352822" strokeWidth="4" strokeLinecap="round"/>
+    <Path d="M44 58 Q50 62 56 58" stroke="#8F4C40" strokeWidth="2" fill="none"/>
+  </Svg>;
+}
+function EllipseFace({skin}:{skin:string}){
+  return <G><Path d="M30 31 Q50 19 70 31 V50 Q68 69 50 69 Q32 69 30 50Z" fill={skin}/></G>;
+}
+
+export function ThemeArt({theme,size=100}:{theme:string;size?:number}){
+  const accent=theme==='earth'?'#B45E43':theme==='ocean'?'#43C8E7':theme==='forest'?'#A7DA78':theme==='ember'?'#FFA566':theme==='neon'?'#E45BFF':'#B6A4FF';
+  const bg=theme==='earth'?'#F3EBDD':theme==='ocean'?'#091B30':theme==='forest'?'#10271D':theme==='ember'?'#251517':theme==='neon'?'#0A0A18':'#101322';
+  return <Svg width={size} height={size*.62} viewBox="0 0 160 100">
+    <Rect x="1" y="1" width="158" height="98" rx="12" fill={bg} stroke={accent} strokeWidth="2"/>
+    {theme==='ocean'?<G><Path d="M0 60 Q25 38 50 60 T100 60 T160 60 M0 79 Q25 57 50 79 T100 79 T160 79" stroke={accent} strokeWidth="4" fill="none"/><Circle cx="120" cy="28" r="17" fill={accent} opacity={0.5}/></G>:
+      theme==='forest'?<G>{[25,65,110,140].map((x,i)=><G key={x}><Path d={`M${x} 85 V${40+i*4}`} stroke="#7E9D60" strokeWidth="5"/><Path d={`M${x} 13 L${x-20} 61 H${x+20}Z`} fill={accent} opacity={0.7}/></G>)}</G>:
+      theme==='ember'?<G>{[20,50,80,115].map((x,i)=><Path key={x} d={`M${x} 86 Q${x-19} 58 ${x+3} 38 Q${x+12} 60 ${x+12} 25 Q${x+35} 63 ${x+12} 85Z`} fill={i%2?accent:'#D9563F'} opacity={0.75}/>)}</G>:
+      theme==='neon'?<G><Path d="M5 80 H155 M19 82 L50 20 L85 81 L115 18 L151 81" stroke={accent} strokeWidth="4" fill="none"/><Circle cx="129" cy="26" r="15" stroke="#4DE8E9" strokeWidth="3" fill="none"/></G>:
+      theme==='earth'?<G><Path d="M4 76 Q44 11 80 43 T156 25 M10 91 Q62 44 104 89" fill="none" stroke={accent} strokeWidth="5"/><Path d="M63 58 Q40 27 29 44 Q34 66 63 58 M100 57 Q131 33 141 52 Q121 73 100 57" fill="#729A7C"/></G>:
+      <G><Path d="M15 80 L40 21 L67 80 L96 21 L144 80" stroke={accent} strokeWidth="5" fill="none"/><Path d="M80 13 L87 40 L114 46 L87 53 L80 78 L73 53 L46 46 L73 40Z" fill={accent} opacity={0.85}/></G>}
+    <Rect x="16" y="83" width="128" height="5" rx="2" fill={accent} opacity={0.4}/>
+    <Rect x="16" y="83" width="70" height="5" rx="2" fill={accent}/>
+  </Svg>;
+}
 /** Icônes vectorielles dédiées aux 4 familles d'exercices. */
 export function ZoneArt({zone,size=52,accent='#B6A4FF',ink='#FFFFFF'}:{zone:string;size?:number;accent?:string;ink?:string}){
   const cardio=zone==='Cardio',trunk=zone==='Tronc',lower=zone==='Bas du corps';
