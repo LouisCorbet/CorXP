@@ -1,4 +1,5 @@
 const version = process.env.CORXP_VERSION ?? '0.1.0';
+const isWindows = process.platform === 'win32';
 const versionCode = Number(process.env.CORXP_VERSION_CODE ?? '1');
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
@@ -21,6 +22,9 @@ module.exports = {
       versionCode
     },
     plugins: [
+      // Ninja 1.10 (CMake 3.22.1) échoue sur les chemins C++ longs sous Windows.
+      // CMake récent uniquement sur Windows : ne pas imposer cette version aux builds Linux.
+      ['expo-build-properties', { android: isWindows ? { cmakeVersion: '3.31.6' } : {} }],
       [
         'expo-widgets',
         {
