@@ -3,7 +3,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Write-Host '=== CorXP ==='
 Write-Host '1. Compiler et tester sur mon telephone'
 Write-Host '2. Compiler et publier une nouvelle version'
-Write-Host '3. Compiler uniquement (APK release, sans publication)'
+Write-Host '3. Compiler uniquement (APK autonome de test, sans publication)'
 $choice = Read-Host 'Choix'
 if ($choice -eq '1') {
     & (Join-Path $PSScriptRoot 'build.ps1')
@@ -41,7 +41,7 @@ if ($choice -eq '1') {
     if (-not [int]::TryParse($codeInput, [ref]$versionCode) -or $versionCode -lt 1) {
         throw 'VersionCode doit etre un entier positif'
     }
-    & (Join-Path $PSScriptRoot 'build-release.ps1') -Version $version -VersionCode $versionCode
+    & (Join-Path $PSScriptRoot 'build-release.ps1') -Version $version -VersionCode $versionCode -UseDebugSigning
     if (-not $?) { throw 'Compilation release echouee' }
 } else {
     throw 'Choisir 1, 2 ou 3'
