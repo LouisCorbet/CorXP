@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Text, TextInput, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
+import DateTimePicker from '@expo/ui/community/datetime-picker';
 import type { ReminderSettings } from '../data/activityStore';
 import { Action, type UiPalette } from './ExercisePicker';
 
@@ -10,6 +11,7 @@ export function ReminderSettingsPanel({p,settings,onSave}:{p:UiPalette;settings:
   const [hour,setHour]=useState(String(settings.hour).padStart(2,'0'));
   const [minute,setMinute]=useState(String(settings.minute).padStart(2,'0'));
   const [busy,setBusy]=useState(false);
+  const [showClock,setShowClock]=useState(false);
   useEffect(()=>{
     setEnabled(settings.enabled);setDays(settings.weekdays);
     setHour(String(settings.hour).padStart(2,'0'));
@@ -38,14 +40,17 @@ export function ReminderSettingsPanel({p,settings,onSave}:{p:UiPalette;settings:
       {DAYS.map(([name,day])=><Action key={day} p={p} small label={name} accent={days.includes(day)}
         onPress={()=>setDays(v=>v.includes(day)?v.filter(d=>d!==day):[...v,day])}/>)}
     </View>
-    <Text style={{color:p.muted,fontWeight:'700'}}>Heure (format 24 h)</Text>
-    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-      <TextInput accessibilityLabel="Heure" value={hour} onChangeText={setHour} keyboardType="number-pad" maxLength={2}
-        style={{backgroundColor:p.raised,color:p.text,borderRadius:10,padding:12,fontSize:20,fontWeight:'700',textAlign:'center',width:74}}/>
-      <Text style={{fontSize:22,color:p.text}}>:</Text>
-      <TextInput accessibilityLabel="Minutes" value={minute} onChangeText={setMinute} keyboardType="number-pad" maxLength={2}
-        style={{backgroundColor:p.raised,color:p.text,borderRadius:10,padding:12,fontSize:20,fontWeight:'700',textAlign:'center',width:74}}/>
+    <Text style={{color:p.muted,fontWeight:'700'}}>Heure du rappel</Text>
+    <View style={{alignItems:'flex-start'}}>
+      <Action p={p} label={`◷ ${hour.padStart(2,'0')}:${minute.padStart(2,'0')} · Changer l'heure`} onPress={()=>setShowClock(true)}/>
     </View>
+    {showClock?<DateTimePicker mode="time" display="clock" presentation="dialog" is24Hour
+      value={new Date(2020,0,1,Number(hour),Number(minute))}
+      onValueChange={(_event,selectedDate)=>{
+        setShowClock(false);
+        if(selectedDate){setHour(String(selectedDate.getHours()).padStart(2,'0'));setMinute(String(selectedDate.getMinutes()).padStart(2,'0'));}
+      }}
+      onDismiss={()=>setShowClock(false)}/>:null}
     <Action p={p} accent label={busy?'Enregistrement…':'Enregistrer les rappels'} onPress={()=>{if(!busy)void save()}}/>
     <Text style={{color:p.muted,fontSize:11}}>L'heure est locale. Android peut décaler légèrement les notifications selon ses réglages d'économie d'énergie.</Text>
   </View>;

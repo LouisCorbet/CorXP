@@ -58,6 +58,18 @@ export function storeEntry(entry:ActivityEntry):void {
       [entry.id,entry.localDay,entry.createdAt,JSON.stringify(entry)]);
   });
 }
+/** Remplace uniquement la saisie concernée, en conservant son id et sa date d'origine. */
+export function updateEntry(entry:ActivityEntry):void {
+  ensureActivitySchema();
+  if(!entry.items.length||entry.items.every(item=>!item.sets.length))throw new RangeError('Saisie vide');
+  const db=initializeDatabase();
+  const exists=db.getFirstSync<{id:string}>('SELECT id FROM activity_entries WHERE id=?',[entry.id]);
+  if(!exists)throw new Error('Saisie introuvable');
+  db.withTransactionSync(()=>{
+    db.runSync('UPDATE activity_entries SET local_day=?,created_at=?,payload=? WHERE id=?',
+      [entry.localDay,entry.createdAt,JSON.stringify(entry),entry.id]);
+  });
+}
 export function deleteEntry(id:string):void {
   ensureActivitySchema();
   initializeDatabase().runSync('DELETE FROM activity_entries WHERE id=?',[id]);
