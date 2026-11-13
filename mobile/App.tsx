@@ -33,7 +33,7 @@ function Heading({text,sub,p}:{text:string;sub?:string;p:UiPalette}){
   return <View style={{marginBottom:20}}><Text style={{color:p.text,fontSize:27,fontWeight:'900'}}>{text}</Text>{sub?<Text style={{color:p.muted,marginTop:5}}>{sub}</Text>:null}</View>;
 }
 function LinkCard({name,sub,p,onPress,mark}:{name:string;sub:string;p:UiPalette;onPress:()=>void;mark?:React.ReactNode}){
-  return <Pressable onPress={onPress} accessibilityRole="button" style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:17,padding:14,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
+  return <Pressable onPress={onPress} accessibilityRole="button" style={({pressed})=>({backgroundColor:pressed?p.raised:p.card,borderColor:pressed?p.accent:p.line,borderWidth:1,borderRadius:17,padding:14,marginBottom:10,flexDirection:'row',alignItems:'center',gap:12,transform:[{scale:pressed?0.985:1}]})}>
     <View style={{width:48,alignItems:'center'}}>{mark??<Text style={{color:p.accent,fontSize:30}}>◈</Text>}</View>
     <View style={{flex:1}}><Text style={{color:p.text,fontWeight:'800',fontSize:16}}>{name}</Text><Text style={{color:p.muted,fontSize:12,marginTop:3}}>{sub}</Text></View>
     <Text style={{color:p.accent,fontSize:21}}>›</Text>
@@ -236,7 +236,7 @@ export default function App(){
       {screen!=='home'&&screen!=='domain'?<View style={{alignItems:'flex-start',marginBottom:12}}><Action p={p} small label="← Retour" onPress={()=>go(screen==='profile'?'home':'domain')}/></View>:null}
       {screen==='home'?<View>
         <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:undefined}/>
-        <Pressable onPress={()=>go('domain')} style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden'}}>
+        <Pressable onPress={()=>go('domain')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden',transform:[{scale:pressed?0.985:1}]})}>
           {profile.theme==='earth'?<View pointerEvents="none" style={{position:'absolute',top:0,right:0,opacity:0.75}}><PaperTexture/></View>:null}
           <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
             <DomainArt size={92} accent={p.accent} ink={p.text}/>
@@ -318,7 +318,7 @@ export default function App(){
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
-    {screen==='domain'?<Pressable onPress={()=>go('entry')} style={{position:'absolute',bottom:23,right:19,backgroundColor:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5}}>
+    {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}
     {celebration?<Celebration title={celebration.title} details={celebration.details} p={p} onClose={()=>setCelebration(null)}/>:null}
