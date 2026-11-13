@@ -13,6 +13,11 @@ try {
     & npm install
     if ($LASTEXITCODE -ne 0) { throw 'npm install a échoué' }
 
+    # Synchroniser les plugins natifs Expo (notifications, navigation, widgets)
+    # sans effacer les réglages ni les données de l'application.
+    & npx expo prebuild --platform android
+    if ($LASTEXITCODE -ne 0) { throw 'Synchronisation Android Expo échouée' }
+
     # Sur Windows, appliquer la configuration Expo CMake 3.31.6 une seule fois
     # même si le dossier android existe déjà avec l'ancien CMake.
     if ($env:OS -eq 'Windows_NT') {

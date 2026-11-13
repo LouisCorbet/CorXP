@@ -64,8 +64,10 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
   const updateItem=(id:string,fn:(item:EntryExercise)=>EntryExercise)=>setItems(prev=>prev.map(item=>item.id===id?fn(item):item));
   const updateSet=(itemId:string,setId:string,modify:(s:StrengthSet|TimedSet)=>StrengthSet|TimedSet)=>updateItem(itemId,item=>({...item,sets:item.sets.map(set=>set.id===setId?modify(set):set)}));
   const defaultSet=(ex:Exercise):StrengthSet|TimedSet=>{
-    const recent=previous.slice().reverse().flatMap(e=>e.items.slice().reverse()).find(i=>i.exerciseId===ex.id && i.sets.length);
-    const prior=recent?.sets[recent.sets.length-1];
+    const current=items.slice().reverse().find(i=>i.exerciseId===ex.id&&i.sets.length);
+    const recent=previous.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt))
+      .flatMap(e=>e.items.slice().reverse()).find(i=>i.exerciseId===ex.id&&i.sets.length);
+    const prior=(current??recent)?.sets.at(-1);
     if(ex.kind==='cardio'||ex.kind==='timed')return {id:newId(),seconds:prior&&isTimedSet(prior)?prior.seconds:60,...(ex.kind==='cardio'?{intensity:prior&&isTimedSet(prior)?(prior.intensity??'medium'):'medium'}:{})} as TimedSet;
     return {id:newId(),reps:prior&&!isTimedSet(prior)?prior.reps:10,weightKg:prior&&!isTimedSet(prior)?prior.weightKg:ex.kind==='bodyweight'?0:20};
   };
@@ -151,11 +153,13 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     })}
     {picking?<View style={{backgroundColor:p.card,borderRadius:16,padding:13}}>
       <Text style={{color:p.text,fontSize:16,fontWeight:'800',marginBottom:10}}>Choisir un exercice</Text>
-      <ExercisePicker p={p} onChoose={addExercise} favorites={favorites} recent={recents}/>
-      {items.length>0?<Action p={p} label="Fermer le catalogue" onPress={()=>setPicking(false)}/>:null}
+      <ExercisePicker p={p} onChoose={addExercise} onCancel={()=>setPicking(false)} favorites={favorites} recent={recents}/>
+
     </View>:<Action p={p} label="+ Ajouter un exercice" onPress={()=>setPicking(true)}/>}
-    {items.length>0?<Action p={p} accent label={busy?'Enregistrement…':'Valider la saisie'} onPress={commit}/>:null}
-    <Action p={p} label="Annuler la saisie" onPress={onCancel}/>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+      <View style={{flex:1}}><Action p={p} label="Annuler" onPress={onCancel}/></View>
+      {items.length>0?<View style={{flex:1}}><Action p={p} accent label={busy?'Enregistrement…':'Valider'} onPress={commit}/></View>:null}
+    </View>
     <NumericPad edit={edit} onClose={()=>setEdit(null)} p={p}/>
   </View>;
 }

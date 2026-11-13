@@ -29,6 +29,28 @@ export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='
     <SvgText x="50" y="94" fill={ink} fontSize="10" fontWeight="bold" textAnchor="middle">{(label||id).slice(0,12).toUpperCase()}</SvgText>
   </Svg>;
 }
+
+/** Icônes vectorielles dédiées aux 4 familles d'exercices. */
+export function ZoneArt({zone,size=52,accent='#B6A4FF',ink='#FFFFFF'}:{zone:string;size?:number;accent?:string;ink?:string}){
+  const cardio=zone==='Cardio',trunk=zone==='Tronc',lower=zone==='Bas du corps';
+  return <Svg width={size} height={size} viewBox="0 0 100 100">
+    <Circle cx="50" cy="50" r="47" fill={accent} opacity={0.13}/>
+    {cardio?<Path d="M10 52 H28 L38 35 L49 73 L61 24 L72 52 H90" fill="none" stroke={accent} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round"/>:
+    lower?<G>
+      <Path d="M35 13 Q44 8 55 18 L62 42 L52 65 L55 89 L41 91 L37 63 L28 46 Z" fill={accent} opacity={0.85}/>
+      <Path d="M62 42 L72 58 L67 87 L56 87 L56 63 L52 48" fill="none" stroke={ink} strokeWidth={5} strokeLinecap="round"/>
+      <Path d="M37 37 L56 43 M39 65 L53 62" stroke={ink} strokeWidth={3} strokeLinecap="round"/>
+    </G>:trunk?<G>
+      <Path d="M31 15 Q50 23 69 15 L65 83 Q50 89 35 83 Z" fill={accent} opacity={0.75}/>
+      {[35,51,67].map(y=><Path key={y} d={`M38 ${y} Q50 ${y+6} 62 ${y}`} fill="none" stroke={ink} strokeWidth={4}/>)}
+      <Path d="M50 28 V78" stroke={ink} strokeWidth={3}/>
+    </G>:<G>
+      <Path d="M15 48 Q20 21 35 20 Q44 19 50 31 Q56 19 65 20 Q80 21 85 48 L72 55 L69 78 L31 78 L28 55 Z" fill={accent} opacity={0.8}/>
+      <Path d="M26 39 Q37 30 48 46 L50 56 L52 46 Q63 30 74 39 M50 56 V78" stroke={ink} strokeWidth={4} fill="none" strokeLinecap="round"/>
+    </G>}
+  </Svg>;
+}
+
 const tierColors:Record<string,string>={bronze:'#B87C50',argent:'#BCC6CE',or:'#F1C66E',platine:'#A6C8C9',emeraude:'#65BB8E',saphir:'#5F9DE0',rubis:'#D96F79',diamant:'#B3E6EC'};
 export function AchievementArt({size=62,tier='bronze',locked=false}:{size?:number;tier?:string;locked?:boolean}){
   const color=locked?'#85858B':tierColors[tier]??tierColors.bronze;
