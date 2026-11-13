@@ -54,8 +54,17 @@ module.exports = {
           widgets: [
             {
               name: 'ProgressWidget',
-              displayName: 'CorXP — Progression',
-              description: 'Niveau et expérience du profil local',
+              displayName: 'CorXP — Musculation',
+              description: 'Niveau et XP du domaine Musculation',
+              android: {
+                targetCellWidth: 4,
+                targetCellHeight: 2
+              }
+            },
+            {
+              name: 'GlobalProgressWidget',
+              displayName: 'CorXP — Progression globale',
+              description: 'Niveau global et expérience cumulée sur tous les domaines',
               android: {
                 targetCellWidth: 4,
                 targetCellHeight: 2
