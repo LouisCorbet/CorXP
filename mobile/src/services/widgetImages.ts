@@ -26,3 +26,21 @@ export async function prepareDomainWidgetImages():Promise<{accentIconUri:string;
   }
   return {accentIconUri:uris[0],inkIconUri:uris[1]};
 }
+
+/** Cristal générique partagé avec le widget de progression globale.
+ * require() s'exécute uniquement dans l'application, jamais dans le runtime widget.
+ * La version monochrome est recolorée par le widget aux couleurs du profil.
+ */
+export async function prepareGlobalWidgetImage():Promise<{crystalIconUri:string}> {
+  if(!widgetsDirectory)return {crystalIconUri:''};
+  const directory=new Directory(widgetsDirectory);
+  if(!directory.exists)directory.create({idempotent:true,intermediates:true});
+  const asset=Asset.fromModule(require('../../assets/icons/dark-monochrome.png'));
+  await asset.downloadAsync();
+  if(!asset.localUri)throw new Error('Cristal CorXP introuvable');
+  const target=new File(directory,'corxp-global-crystal.png');
+  // Copie à chaque changement de bundle pour que la version affichée suive les mises à jour.
+  if(target.exists)target.delete();
+  await new File(asset.localUri).copy(target);
+  return {crystalIconUri:target.uri};
+}
