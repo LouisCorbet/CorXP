@@ -8,22 +8,23 @@ module.exports=function withCorxpWidgetLaunch(config){
   return withDangerousMod(config,['android',async config=>{
     const packageName=config.android?.package;
     if(!packageName)throw new Error('CorXP : android.package requis pour le widget');
-    const target=path.join(config.modRequest.platformProjectRoot,'app','src','main','java',
-      ...packageName.split('.'),'ProgressWidgetProvider.kt');
-    if(!fs.existsSync(target))throw new Error('CorXP : receiver Expo Widget non généré : '+target);
-    const current=fs.readFileSync(target,'utf8');
-    const signature='class ProgressWidgetProvider : ExpoWidgetsAppWidgetProvider("ProgressWidget")';
-    if(!current.includes(signature))throw new Error('CorXP : receiver Expo modifié, vérifier sa structure avant la mise à jour');
-    const source=`package ${packageName}
+    for(const widgetName of ['ProgressWidget','GlobalProgressWidget']){
+      const providerName=widgetName+'Provider';
+      const target=path.join(config.modRequest.platformProjectRoot,'app','src','main','java',
+        ...packageName.split('.'),providerName+'.kt');
+      if(!fs.existsSync(target))throw new Error('CorXP : receiver Expo Widget non généré : '+target);
+      const current=fs.readFileSync(target,'utf8');
+      const signature=`class ${providerName} : ExpoWidgetsAppWidgetProvider("${widgetName}")`;
+      if(!current.includes(signature))throw new Error('CorXP : receiver Expo modifié : '+providerName);
+      const source=`package ${packageName}
 
 import android.content.Context
 import android.content.Intent
 import expo.modules.widgets.ExpoWidgetsAppWidgetProvider
 
-class ProgressWidgetProvider : ExpoWidgetsAppWidgetProvider("ProgressWidget") {
+class ${providerName} : ExpoWidgetsAppWidgetProvider("${widgetName}") {
   override fun onReceive(context: Context, intent: Intent) {
-    // Target du bouton qui couvre toute la carte. Pas de moteur JS nécessaire
-    // pour ouvrir l'application même lorsqu'elle n'est pas lancée.
+    // Action "open" sur toute la carte, sans exécuter le runtime JS.
     if (intent.action == "expo.modules.widgets.ACTION_WIDGET_INTERACTION" &&
       intent.getStringExtra("expo.modules.widgets.extra.TARGET") == "open") {
       val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
@@ -37,7 +38,8 @@ class ProgressWidgetProvider : ExpoWidgetsAppWidgetProvider("ProgressWidget") {
   }
 }
 `;
-    fs.writeFileSync(target,source);
+      fs.writeFileSync(target,source);
+    }
     return config;
   }]);
 };
