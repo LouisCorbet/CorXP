@@ -3,6 +3,7 @@ import { Alert, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, Vie
 import { StatusBar } from 'expo-status-bar';
 import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
+import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLE_REFERENCE_KG, type Skill } from './src/domain/musculation';
 import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry } from './src/data/activityStore';
 import ProgressWidget from './src/widgets/ProgressWidget';
@@ -231,7 +232,7 @@ export default function App(){
       {exerciseInfo?<View>
         <Heading p={p} text={exerciseInfo.name} sub={`Muscle dominant : ${titleCase(exerciseInfo.dominant)}`}/>
         <View style={{alignItems:'center'}}><ExerciseArt size={145} id={exerciseInfo.id} label={exerciseInfo.name} kind={exerciseInfo.kind} accent={p.accent} ink={p.text}/></View>
-        <Text style={{color:p.text,marginVertical:14,lineHeight:21}}>{exerciseInfo.description}</Text>
+        <Text style={{color:p.text,marginVertical:14,lineHeight:21}}>{getExerciseDescription(exerciseInfo)}</Text>
         <Text style={{color:p.text,fontWeight:'800',fontSize:17,marginTop:6}}>Répartition de l'effort</Text>
         <View style={{alignItems:'center'}}><MusclePie parts={exerciseInfo.contributions} size={206} ink={p.text} background={p.card}/></View>
         {Object.entries(exerciseInfo.contributions).map(([skill,v],i)=><View key={skill} style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
