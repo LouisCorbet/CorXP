@@ -20,11 +20,11 @@ import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalW
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
-import { EntretienArt, EntretienDomain, EntretienEntryScreen } from './src/components/EntretienScreens';
+import { EntretienArt, EntretienDomain, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
 import { calculateEntretien, entretienProgress, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
-type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry';
+type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry'|'entretien-catalog'|'entretien-achievements';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
@@ -356,10 +356,10 @@ export default function App(){
             {text:'Continuer',style:'cancel'},
             {text:'Annuler la saisie',style:'destructive',onPress:cancelEntry}
           ]);
-          else go(screen==='profile'||screen==='domain'||screen==='entretien'?'home':screen==='entretien-entry'?'entretien':'domain');
+          else go(screen==='profile'||screen==='domain'||screen==='entretien'?'home':screen==='entretien-entry'||screen==='entretien-catalog'||screen==='entretien-achievements'?'entretien':'domain');
         }}/>
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
-          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien'}[screen]}
+          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien','entretien-catalog':'Activités Entretien','entretien-achievements':'Succès Entretien'}[screen]}
         </Text>
         {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
       </View>:null}
@@ -445,8 +445,10 @@ export default function App(){
         {section('Notifications')}
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
       </View>:null}
-      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onEntry={openEntretienEntry} onDelete={removeEntretien}/>:null}
-      {screen==='entretien-entry'?<EntretienEntryScreen p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien} initialTask={entretienSelected} editing={entretienEditing}/>:null}
+      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} onEntry={openEntretienEntry} onDelete={removeEntretien} onAchievements={()=>go('entretien-achievements')} onCatalog={()=>go('entretien-catalog')}/>:null}
+      {screen==='entretien-catalog'?<EntretienCatalog p={p} favorites={entretienFavorites} onToggle={toggleEntretien}/>:null}
+      {screen==='entretien-achievements'?<EntretienAchievements p={p} entries={entretienEntries}/>:null}
+      {screen==='entretien-entry'?<EntretienEntryScreen key={entretienEditing?.id??'new'} p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien} initialTask={entretienSelected} editing={entretienEditing}/>:null}
       {screen==='domain'?<View>
         <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
