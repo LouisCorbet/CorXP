@@ -8,7 +8,7 @@
     "android": "expo run:android",
     "typecheck": "tsc --noEmit",
     "test": "node --import=tsx --test tests/*.test.mjs",
-    "postinstall": "node scripts/generate-app-icons.cjs"
+    "postinstall": "node scripts/generate-app-icons.cjs && node scripts/generate-widget-icons.cjs"
   },
   "dependencies": {
     "@expo/ui": "~58.0.28",
