@@ -1,10 +1,10 @@
-import { Button, Column, Row, Text, LinearProgressIndicator } from '@expo/ui/jetpack-compose';
-import { background, cornerRadius, fillMaxWidth, paddingAll } from '@expo/ui/jetpack-compose/modifiers';
+import { Box, Button, Column, Image, Row, Text, LinearProgressIndicator } from '@expo/ui/jetpack-compose';
+import { background, cornerRadius, fillMaxWidth, paddingAll, size } from '@expo/ui/jetpack-compose/modifiers';
 import { createWidget } from 'expo-widgets';
 
 type EntretienWidgetProps={
  level:number;totalXp:number;earnedInLevel:number;requiredForNext:number;
- cardColor:string;accentColor:string;textColor:string;mutedColor:string;
+ cardColor:string;accentColor:string;textColor:string;mutedColor:string;accentIconUri:string;inkIconUri:string;
 };
 const EntretienWidgetView=(props:EntretienWidgetProps)=>{
  'widget';
@@ -13,6 +13,10 @@ const EntretienWidgetView=(props:EntretienWidgetProps)=>{
  return <Button {...({target:'open'} as any)} modifiers={[fillMaxWidth()]}>
   <Column modifiers={[fillMaxWidth(),cornerRadius(17),background(props.cardColor),paddingAll(11)]}>
    <Row verticalAlignment="center">
+    <Box contentAlignment="center" modifiers={[size(52,52)]}>
+     {props.accentIconUri?<Image source={{uri:props.accentIconUri}} tint={props.accentColor} contentDescription="Entretien" modifiers={[size(52,52)]}/>:null}
+     {props.inkIconUri?<Image source={{uri:props.inkIconUri}} tint={props.textColor} contentDescription={null} modifiers={[size(52,52)]}/>:null}
+    </Box>
     <Column modifiers={[paddingAll(7)]}>
      <Text color={props.accentColor} style={{fontSize:13,fontWeight:'bold'}}>ENTRETIEN</Text>
      <Text color={props.textColor} style={{fontSize:18,fontWeight:'bold'}}>Niveau {props.level}</Text>
@@ -26,5 +30,5 @@ const EntretienWidgetView=(props:EntretienWidgetProps)=>{
 };
 export default createWidget('EntretienProgressWidget',EntretienWidgetView,{
  level:1,totalXp:0,earnedInLevel:0,requiredForNext:10,
- cardColor:'#30374F',accentColor:'#B6A4FF',textColor:'#F3F0FF',mutedColor:'#B6BAD2'
+ cardColor:'#30374F',accentColor:'#B6A4FF',textColor:'#F3F0FF',mutedColor:'#B6BAD2',accentIconUri:'',inkIconUri:''
 });
