@@ -358,7 +358,7 @@ export default function App(){
       {screen==='changelog'?<View>
         <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
         <Text style={{color:p.muted,marginBottom:12}}>Historique des changements de l'application, du plus récent au plus ancien.</Text>
-        {((Constants.expoConfig?.extra?.changelog as {type:string;title:string;hash?:string}[]|undefined)??[{type:'feat',title:'Catalogue d’exercices enrichi, illustrations et navigation améliorées.'}]).map((entry,index)=>{
+        {((Constants.expoConfig?.extra?.changelog as {type:string;title:string;hash?:string}[]|undefined)?.length ? (Constants.expoConfig?.extra?.changelog as {type:string;title:string;hash?:string}[]) : [{type:'feat',title:'Catalogue d’exercices enrichi, illustrations et navigation améliorées.'}]).map((entry,index)=>{
           const kind=entry.type==='fix'?'FIX':entry.type==='feat'?'FEAT':entry.type==='perf'?'PERF':entry.type==='refactor'?'REFACTOR':'AUTRE';
           const chip=entry.type==='fix'?'#D97B73':entry.type==='feat'?p.accent:entry.type==='perf'?'#74B8A3':p.muted;
           return <View key={entry.hash??index} style={{backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:13,padding:13,marginBottom:9,flexDirection:'row',alignItems:'flex-start',gap:10}}>
