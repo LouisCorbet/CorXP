@@ -20,7 +20,7 @@ import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalW
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
-import { EntretienArt, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
+import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
 import { calculateEntretien, entretienProgress, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
@@ -72,6 +72,18 @@ function ModalFrame({children,visible,onClose,p}:{children:React.ReactNode;visib
     </View>
   </Modal>;
 }
+function musculationAchievementValue(a:Achievement,summary:Summary):number{
+ const entries=summary.entriesWithXp.map(item=>item.entry);
+ if(a.metric==='entries')return entries.length;
+ if(a.metric==='days')return new Set(entries.map(entry=>entry.localDay)).size;
+ if(a.metric==='kg')return summary.totalVolumeKg;
+ if(a.metric==='unique')return new Set(entries.flatMap(entry=>entry.items.map(item=>item.exerciseId))).size;
+ if(a.metric==='minutes')return summary.totalCardioMinutes;
+ const records=summary.records.filter(record=>record.exerciseId===a.exerciseId);
+ if(a.metric==='maxKg')return Math.max(0,...records.map(record=>record.weightKg));
+ if(a.metric==='maxReps')return Math.max(0,...records.map(record=>record.reps));
+ return 0;
+}
 function AchievementList({p,summary}:{p:UiPalette;summary:Summary}){
   const unlocked=new Map(summary.unlocks.map(u=>[u.id,u]));
   const sorted=[...ACHIEVEMENTS].sort((a,b)=>Number(!!unlocked.get(b.id))-Number(!!unlocked.get(a.id)));
@@ -82,7 +94,7 @@ function AchievementList({p,summary}:{p:UiPalette;summary:Summary}){
       <View style={{flex:1}}>
         <Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{a.title} {win?'✓':'🔒'}</Text>
         <Text style={{color:p.muted,fontSize:13,marginTop:4}}>{a.description}</Text>
-        <Text style={{color:p.accent,fontWeight:'700',marginTop:5}}>+{fmt(a.rewardXp)} XP domaine</Text>
+        <Text style={{color:p.accent,fontWeight:'700',marginTop:5}}>{fmt(musculationAchievementValue(a,summary))} / {fmt(a.target)} {a.metric==='kg'||a.metric==='maxKg'?'kg':a.metric==='minutes'?'min':''} · +{fmt(a.rewardXp)} XP domaine</Text>
         {win?<Text style={{color:p.muted,fontSize:12}}>Obtenu le {dateLabel(win.at.slice(0,10))}</Text>:null}
       </View>
     </View></Card>;
@@ -232,7 +244,7 @@ export default function App(){
       }),
       prepareEntretienWidgetImages().catch(error=>{
         console.warn('CorXP widget entretien',error);
-        return {accentIconUri:'',inkIconUri:''};
+        return {accentIconUri:'',inkIconUri:'',shadeIconUri:''};
       }),
       prepareGlobalWidgetImage().catch(error=>{
         console.warn('CorXP widget global',error);
@@ -279,7 +291,7 @@ export default function App(){
   const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
   const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
   const openEntretienEntry=(task?:EntretienTask,editing?:EntretienEntry)=>{setEntretienSelected(task??null);setEntretienEditing(editing??null);go('entretien-entry');};
-  const saveEntretien=(entry:EntretienEntry)=>{try{if(entretienEditing)updateEntretienEntry(entry);else saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());go(entretienEditing?'entretien-history':'entretien');}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
+  const saveEntretien=(entry:EntretienEntry)=>{try{if(entretienEditing)updateEntretienEntry(entry);else saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());if(entretienEditing){setEntretienEditing(null);go('entretien-history');}}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
   const updateReminder=async(next:ReminderSettings)=>{
     await scheduleMotivation(next,progress.level);
     saveReminder(next);
@@ -385,6 +397,7 @@ export default function App(){
               <Text style={{color:p.muted,fontSize:12}}>{fmt(calculateEntretien(entretienEntries).domainXp)} XP cumulées</Text>
             </View><Text style={{color:p.accent,fontSize:25}}>›</Text>
           </View>
+          <EntretienProgressBar xp={entretienSummary.domainXp} p={p}/>
         </Pressable>
       </View>:null}
       {screen==='changelog'?<View>

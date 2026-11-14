@@ -1,7 +1,8 @@
 import React,{useState} from 'react';
+import {AchievementArt} from './Art';
 import {Alert,Modal,Pressable,Text,TextInput,View} from 'react-native';
 import Svg,{Circle,Rect,Path,Line,Ellipse} from 'react-native-svg';
-import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
+import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,entretienAchievementValue,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
 import type {UiPalette} from './ExercisePicker';
 
 export function EntretienArt({skill,size=88,accent='#9D8BFF'}:{skill:EntretienSkill|'domain';size?:number;accent?:string}){
@@ -36,10 +37,10 @@ export function EntretienArt({skill,size=88,accent='#9D8BFF'}:{skill:EntretienSk
  </Svg>;
 }
 const dateNow=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
-function Bar({xp,p}:{xp:number;p:UiPalette}){
+export function EntretienProgressBar({xp,p}:{xp:number;p:UiPalette}){
  const progress=entretienProgress(xp);
  return <View style={{marginTop:5}}>
-  <View style={{height:7,borderRadius:6,backgroundColor:p.raised,overflow:'hidden'}}><View style={{height:'100%',width:`${100*progress.earnedInLevel/progress.requiredForNext}%`,backgroundColor:p.accent}}/></View>
+  <View style={{height:9,borderRadius:6,backgroundColor:p.accent+'30',overflow:'hidden'}}><View style={{height:'100%',width:`${100*progress.earnedInLevel/progress.requiredForNext}%`,backgroundColor:p.accent}}/></View>
   <Text style={{fontSize:11,color:p.muted,marginTop:4}}>{Math.round(progress.earnedInLevel)} / {progress.requiredForNext} XP</Text>
  </View>;
 }
@@ -62,7 +63,7 @@ export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{
      <Text style={{color:p.muted,fontSize:12}}>{Math.round(summary.domainXp).toLocaleString('fr-FR')} XP cumulées</Text>
     </View>
    </View>
-   <Bar xp={summary.domainXp} p={p}/>
+   <EntretienProgressBar xp={summary.domainXp} p={p}/>
   </View>
   <View style={{flexDirection:'row',marginBottom:14}}>
    {shortcuts.map(([label,icon,onPress])=><Pressable key={label} onPress={onPress} style={({pressed})=>({flex:1,backgroundColor:pressed?p.raised:p.card,borderColor:pressed?p.accent:p.line,borderWidth:1,borderRadius:14,marginHorizontal:3,paddingVertical:13,alignItems:'center',transform:[{scale:pressed?0.96:1}]})}>
@@ -77,7 +78,7 @@ export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{
      <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{ENTRETIEN_LABELS[skill]}</Text>
      <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>Niv. {entretienProgress(summary.skills[skill]).level}</Text>
     </View>
-    <Bar xp={summary.skills[skill]} p={p}/>
+    <EntretienProgressBar xp={summary.skills[skill]} p={p}/>
    </View>)}
   </View>
  </View>;
@@ -85,16 +86,39 @@ export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{
 export function EntretienHistory({p,entries,onEntry,onDelete}:{p:UiPalette;entries:EntretienEntry[];onEntry:(task?:EntretienTask,edit?:EntretienEntry)=>void;onDelete:(id:string)=>void}){
  const summary=calculateEntretien(entries);
  return <View>
-  <Text style={{color:p.muted,marginBottom:13}}>{entries.length} activité(s) enregistrée(s) · modification et suppression depuis l’historique.</Text>
+  <Text style={{color:p.muted,marginBottom:13}}>{entries.length} activité(s) enregistrée(s) · suppression et modification des activités à durée ou taille.</Text>
   {summary.entriesWithXp.length===0?<Text style={{color:p.muted}}>Aucune activité enregistrée.</Text>:null}
   {summary.entriesWithXp.slice().reverse().map(({entry,activityXp,achievementXp})=><View key={entry.id} style={{flexDirection:'row',alignItems:'center',paddingVertical:12,borderBottomWidth:1,borderColor:p.line,gap:6}}>
    <View style={{flex:1}}>
     <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{ENTRETIEN_TASKS.find(t=>t.id===entry.taskId)?.name??'Activité'}</Text>
     <Text style={{color:p.muted,fontSize:11,marginTop:3}}>{entry.localDay} · +{activityXp+achievementXp} XP</Text>
    </View>
-   <Pressable accessibilityLabel="Modifier l’activité" onPress={()=>{const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);if(task)onEntry(task,entry);}} style={{padding:10}}><Text style={{color:p.accent,fontSize:17}}>✎</Text></Pressable>
+   {ENTRETIEN_TASKS.find(t=>t.id===entry.taskId)?.mode!=='fixed'?<Pressable accessibilityLabel="Modifier l’activité" onPress={()=>{const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);if(task)onEntry(task,entry);}} style={{padding:10}}><Text style={{color:p.accent,fontSize:17}}>✎</Text></Pressable>:null}
    <Pressable accessibilityLabel="Supprimer l’activité" onPress={()=>Alert.alert('Supprimer cette activité ?','Les XP et les succès seront recalculés.',[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>onDelete(entry.id)}])} style={{padding:10}}><Text style={{color:p.muted,fontSize:17}}>✕</Text></Pressable>
   </View>)}
+ </View>;
+}
+/** Icônes de sous-catégories illustrant leur sujet, indépendamment du thème. */
+function SubcategoryArt({name,accent}:{name:string;accent:string}){
+ const line={stroke:accent,strokeWidth:5,strokeLinecap:'round' as const,strokeLinejoin:'round' as const,fill:'none' as const};
+ return <Svg width={54} height={54} viewBox="0 0 100 100">
+  <Circle cx="50" cy="50" r="45" fill={accent} opacity={0.12}/>
+  {name==='Sols et surfaces'?<><Path d="M24 70 L76 70 M30 31 L42 67 M25 26 L34 22 L52 64" {...line}/><Rect x="22" y="69" width="56" height="8" rx="3" fill={accent}/></>:
+  name==='Cuisine et sanitaires'||name==='Cuisine'?<><Rect x="22" y="42" width="56" height="34" rx="5" {...line}/><Path d="M20 37 H80 M33 26 V38 M45 26 V38 M66 25 V38" {...line}/><Circle cx="50" cy="58" r="8" {...line}/></>:
+  name==='Déchets et animaux'?<><Path d="M28 35 L34 77 H68 L74 35 M24 32 H78 M40 25 H61" {...line}/><Path d="M42 46 V65 M58 46 V65" {...line}/><Circle cx="75" cy="20" r="6" fill={accent}/></>:
+  name==='Voiture et textiles'?<><Path d="M22 58 L30 37 H70 L79 58 V74 H22 Z M30 58 H72" {...line}/><Circle cx="34" cy="72" r="7" fill={accent}/><Circle cx="68" cy="72" r="7" fill={accent}/></>:
+  name==='Linge'||name==='Linge et machines'?<><Rect x="25" y="22" width="50" height="60" rx="5" {...line}/><Circle cx="50" cy="58" r="17" {...line}/><Circle cx="35" cy="33" r="3" fill={accent}/><Path d="M46 53 L54 62" {...line}/></>:
+  name==='Organisation'?<><Rect x="23" y="25" width="54" height="55" rx="4" {...line}/><Path d="M23 44 H77 M23 62 H77 M49 44 V62" {...line}/></>:
+  name==='Réparations et travaux'?<><Path d="M28 25 L36 35 L46 29 L38 19 Q57 17 58 38 L78 69 L68 79 L42 47 Q21 46 28 25" {...line}/></>:
+  <><Path d="M30 25 V69 M20 69 H80 M36 40 L49 30 L61 40 L75 29 M52 68 V79" {...line}/><Circle cx="76" cy="27" r="6" fill={accent}/></>}
+ </Svg>;
+}
+function GroupChoices({p,skill,value,onChange}:{p:UiPalette;skill:EntretienSkill;value:string|null;onChange:(next:string|null)=>void}){
+ return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:9,marginBottom:13}}>
+  {ENTRETIEN_GROUPS[skill].map((item,index)=><Pressable key={item.name} onPress={()=>onChange(value===item.name?null:item.name)} style={{width:ENTRETIEN_GROUPS[skill].length%2===1&&index===ENTRETIEN_GROUPS[skill].length-1?'100%':'48.5%',minHeight:100,alignItems:'center',justifyContent:'center',gap:4,padding:8,borderWidth:1,borderColor:value===item.name?p.accent:p.line,borderRadius:13,backgroundColor:p.card}}>
+   <SubcategoryArt name={item.name} accent={p.accent}/>
+   <Text style={{color:p.text,fontSize:12,fontWeight:value===item.name?'900':'700',textAlign:'center'}}>{item.name}</Text>
+  </Pressable>)}
  </View>;
 }
 export function EntretienCatalog({p,favorites,onToggle}:{p:UiPalette;favorites:string[];onToggle:(id:string)=>void}){
@@ -106,21 +130,32 @@ export function EntretienCatalog({p,favorites,onToggle}:{p:UiPalette;favorites:s
   <View style={{flexDirection:'row',gap:6,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(skill);setGroup(null);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:12,padding:5,backgroundColor:p.card}}>
    <EntretienArt skill={skill} size={48} accent={p.accent}/><Text style={{color:p.text,fontSize:11}}>{ENTRETIEN_LABELS[skill]}</Text>
   </Pressable>)}</View>
-  <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,marginBottom:9}}>{ENTRETIEN_GROUPS[category].map(item=><Pressable key={item.name} onPress={()=>setGroup(group===item.name?null:item.name)} style={{padding:9,borderWidth:1,borderColor:group===item.name?p.accent:p.line,borderRadius:11,backgroundColor:p.card}}><Text style={{color:p.text,fontSize:12}}>{item.name}</Text></Pressable>)}</View>
+  <GroupChoices p={p} skill={category} value={group} onChange={setGroup}/>
   <TextInput placeholder="Rechercher une activité…" placeholderTextColor={p.muted} value={search} onChangeText={setSearch} style={{backgroundColor:p.card,color:p.text,borderRadius:12,borderWidth:1,borderColor:p.line,padding:12,marginBottom:8}}/>
   {visible.map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)}/>)}
  </View>;
 }
 export function EntretienAchievements({p,entries}:{p:UiPalette;entries:EntretienEntry[]}){
  const summary=calculateEntretien(entries),unlocked=new Set(summary.unlocks.map(u=>u.id));
+ const tierNames=['bronze','emeraude','saphir','rubis','diamant','diamant','diamant','diamant','diamant'] as const;
  return <View>
   <Text style={{color:p.muted,marginBottom:14}}>{unlocked.size} / {ENTRETIEN_ACHIEVEMENTS.length} rangs débloqués · récompenses XP du domaine</Text>
   {ENTRETIEN_SKILLS.map(skill=><View key={skill} style={{marginBottom:18}}>
    <Text style={{color:p.text,fontSize:18,fontWeight:'900',marginBottom:8}}>{ENTRETIEN_LABELS[skill]}</Text>
-   {ENTRETIEN_ACHIEVEMENTS.filter(a=>a.skill===skill).map(a=><View key={a.id} style={{backgroundColor:p.card,borderColor:unlocked.has(a.id)?p.accent:p.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:7,opacity:unlocked.has(a.id)?1:.8}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:p.text,fontWeight:'800',flex:1}}>{unlocked.has(a.id)?'✓  ':''}{a.title}</Text><Text style={{color:p.accent,fontWeight:'800'}}>+{a.rewardXp} XP</Text></View>
-    <Text style={{color:p.muted,fontSize:12,marginTop:4}}>{a.description} · Objectif : {a.target}</Text>
-   </View>)}
+   {ENTRETIEN_ACHIEVEMENTS.filter(a=>a.skill===skill).map(a=>{
+    const progress=entretienAchievementValue(entries,a),won=unlocked.has(a.id);
+    return <View key={a.id} style={{backgroundColor:p.card,borderColor:won?p.accent:p.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:7,opacity:won?1:.85}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+      <AchievementArt tier={tierNames[a.rank]} locked={!won} size={65}/>
+      <View style={{flex:1}}>
+       <Text style={{color:p.text,fontWeight:'800'}}>{a.title} {won?'✓':''}</Text>
+       <Text style={{color:p.muted,fontSize:12,marginTop:4}}>{a.description.replace(/\s*:\s*\d+$/,'')}</Text>
+       <Text style={{color:p.accent,fontWeight:'800',marginTop:5}}>{progress.toLocaleString('fr-FR')} / {a.target.toLocaleString('fr-FR')} · +{a.rewardXp.toLocaleString('fr-FR')} XP</Text>
+       <View style={{height:5,backgroundColor:p.line,borderRadius:5,marginTop:7,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,100*progress/a.target)}%`,backgroundColor:p.accent}}/></View>
+      </View>
+     </View>
+    </View>;
+   })}
   </View>)}
  </View>;
 }
