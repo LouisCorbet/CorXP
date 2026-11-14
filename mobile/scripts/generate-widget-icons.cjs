@@ -1,15 +1,27 @@
-// Icône de musculation dédiée au widget : haltère lisible en petit format.
-// Générée à chaque installation pour éviter d'afficher une ancienne illustration.
+// Reproduction exacte des primitives de DomainArt (src/components/Art.tsx).
+// Deux couches blanches recolorées par le widget avec accentColor et textColor.
+// Ne pas remplacer par une autre icône : toute modification de DomainArt doit
+// être répercutée ici pour conserver le même visuel dans l'application et le widget.
 const sharp=require('sharp');
 const path=require('node:path');
 const {mkdir}=require('node:fs/promises');
 const dir=path.resolve(__dirname,'../src/widgets/assets');
+
 function layer(kind){
- const accent=kind==='accent';
- const shapes=accent
-  ? '<rect x="12" y="35" width="12" height="30" rx="3" fill="#fff"/><rect x="76" y="35" width="12" height="30" rx="3" fill="#fff"/><rect x="26" y="27" width="12" height="46" rx="4" fill="#fff"/><rect x="62" y="27" width="12" height="46" rx="4" fill="#fff"/>'
-  : '<rect x="33" y="45" width="34" height="10" rx="3" fill="#fff"/>';
- return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 100 100">${shapes}</svg>`;
+  const accent=kind==='accent';
+  const content=accent
+    ? `<circle cx="50" cy="50" r="44" fill="#fff" opacity="0.14"/>
+       <circle cx="50" cy="50" r="39" fill="none" stroke="#fff" stroke-width="2"/>
+       ${[22,30,70,78].map((x,i)=>`<rect x="${x-3}" y="${i===0||i===3?35:30}" width="6" height="${i===0||i===3?30:40}" rx="2" fill="#fff"/>`).join('')}
+       <path d="M38 67 L50 76 L62 67" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/> `
+    : '<line x1="20" y1="50" x2="80" y2="50" stroke="#fff" stroke-width="8" stroke-linecap="round"/>';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 100 100">${content}</svg>`;
 }
-async function run(){await mkdir(dir,{recursive:true});for(const kind of ['accent','ink'])await sharp(Buffer.from(layer(kind))).png().toFile(path.join(dir,`domain-${kind}.png`));console.log('[CorXP] Icône haltère du widget générée.');}
+async function run(){
+  await mkdir(dir,{recursive:true});
+  for(const kind of ['accent','ink']){
+    await sharp(Buffer.from(layer(kind))).png().toFile(path.join(dir,`domain-${kind}.png`));
+  }
+  console.log('[CorXP] Widget : illustration DomainArt générée.');
+}
 run().catch(e=>{console.error(e);process.exitCode=1});
