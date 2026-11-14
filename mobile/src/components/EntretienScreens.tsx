@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {Alert,Pressable,Text,TextInput,View} from 'react-native';
 import Svg,{Circle,Rect,Path,Line,Ellipse} from 'react-native-svg';
-import {ENTRETIEN_TASKS,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,ENTRETIEN_TIERS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
+import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,ENTRETIEN_TIERS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
 import type {UiPalette} from './ExercisePicker';
 
 export function EntretienArt({skill,size=88,accent='#9D8BFF'}:{skill:EntretienSkill|'domain';size?:number;accent?:string}){
@@ -55,8 +55,8 @@ export function EntretienDomain({p,entries,favorites,onToggle,onEntry,onDelete}:
  const summary=calculateEntretien(entries),progress=entretienProgress(summary.domainXp);
  const [category,setCategory]=useState<EntretienSkill>('nettoyage');
  const [search,setSearch]=useState('');
- const [historyAll,setHistoryAll]=useState(false);
- const visible=ENTRETIEN_TASKS.filter(t=>t.skill===category&&t.name.toLowerCase().includes(search.toLowerCase()));
+ const [historyAll,setHistoryAll]=useState(false),[group,setGroup]=useState<string|null>(null);
+ const visible=ENTRETIEN_TASKS.filter(t=>t.skill===category&&(!group||entretienGroupFor(t)===group)&&t.name.toLowerCase().includes(search.toLowerCase()));
  return <View>
   <View style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:18,padding:15,marginBottom:14}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:12}}><EntretienArt skill="domain" accent={p.accent} size={75}/>
@@ -77,15 +77,16 @@ export function EntretienDomain({p,entries,favorites,onToggle,onEntry,onDelete}:
   {(historyAll?summary.entriesWithXp:summary.entriesWithXp.slice(-8)).slice().reverse().map(({entry,activityXp,achievementXp})=><View key={entry.id} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:7,borderBottomWidth:1,borderColor:p.line}}><Text style={{color:p.text,flex:1,fontSize:12}}>{entry.localDay} · {ENTRETIEN_TASKS.find(t=>t.id===entry.taskId)?.name}</Text><Text style={{color:p.accent,fontSize:12,fontWeight:'700'}}>+{activityXp+achievementXp} XP</Text><Pressable accessibilityLabel="Modifier l’activité" onPress={()=>{const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);if(task)onEntry(task,entry);}} style={{paddingHorizontal:9}}><Text style={{color:p.accent}}>✎</Text></Pressable><Pressable accessibilityLabel="Supprimer l’activité" onPress={()=>Alert.alert('Supprimer cette activité ?', 'Les XP et les succès seront recalculés.',[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>onDelete(entry.id)}])} style={{paddingHorizontal:9}}><Text style={{color:p.muted}}>✕</Text></Pressable></View>)}
   {summary.entriesWithXp.length>8?<Pressable onPress={()=>setHistoryAll(v=>!v)} style={{paddingVertical:12}}><Text style={{color:p.accent,fontWeight:'700'}}>{historyAll?'Réduire l’historique':'Voir tout l’historique'}</Text></Pressable>:null}
   <Text style={{fontSize:19,color:p.text,fontWeight:'900',marginTop:16,marginBottom:8}}>Activités</Text>
-  <View style={{flexDirection:'row',gap:6,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(skill);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:12,padding:5,backgroundColor:p.card}}>
+  <View style={{flexDirection:'row',gap:6,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(skill);setGroup(null);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:12,padding:5,backgroundColor:p.card}}>
    <EntretienArt skill={skill} size={48} accent={p.accent}/><Text style={{color:p.text,fontSize:11}}>{ENTRETIEN_LABELS[skill]}</Text>
   </Pressable>)}</View>
+  <View style={{flexDirection:"row",flexWrap:"wrap",gap:7,marginBottom:9}}>{ENTRETIEN_GROUPS[category].map(item=><Pressable key={item.name} onPress={()=>setGroup(group===item.name?null:item.name)} style={{padding:9,borderWidth:1,borderColor:group===item.name?p.accent:p.line,borderRadius:11,backgroundColor:p.card}}><Text style={{color:p.text,fontSize:12}}>{item.name}</Text></Pressable>)}</View>
   <TextInput placeholder="Rechercher une activité…" placeholderTextColor={p.muted} value={search} onChangeText={setSearch} style={{backgroundColor:p.card,color:p.text,borderRadius:12,borderWidth:1,borderColor:p.line,padding:12,marginBottom:8}}/>
   {visible.map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)} onPress={()=>onEntry(task)}/>)}
  </View>;
 }
 export function EntretienEntryScreen({p,entries,favorites,onToggle,onCommit,initialTask,editing}:{p:UiPalette;entries:EntretienEntry[];favorites:string[];onToggle:(id:string)=>void;onCommit:(entry:EntretienEntry)=>void;initialTask?:EntretienTask|null;editing?:EntretienEntry|null}){
- const [category,setCategory]=useState<EntretienSkill|null>(null),[search,setSearch]=useState('');
+ const [category,setCategory]=useState<EntretienSkill|null>(null),[search,setSearch]=useState(''),[group,setGroup]=useState<string|null>(null);
  const [selected,setSelected]=useState<EntretienTask|null>(initialTask??null),[size,setSize]=useState<'small'|'medium'|'large'>(editing?.size??'small'),[minutes,setMinutes]=useState(String(editing?.minutes??30));
  const favTasks=favorites.map(id=>ENTRETIEN_TASKS.find(t=>t.id===id)).filter((t):t is EntretienTask=>!!t);
  const submit=()=>{
@@ -97,11 +98,11 @@ export function EntretienEntryScreen({p,entries,favorites,onToggle,onCommit,init
   <Text style={{color:p.text,fontSize:20,fontWeight:'900',marginBottom:7}}>Favoris</Text>
   {favTasks.length?favTasks.map(task=><TaskRow key={task.id} task={task} p={p} favorite onStar={()=>onToggle(task.id)} onPress={()=>setSelected(task)}/>):<Text style={{color:p.muted,marginBottom:12}}>Ajoute des étoiles pour retrouver ici tes activités.</Text>}
   <Text style={{color:p.text,fontSize:20,fontWeight:'900',marginTop:20,marginBottom:10}}>Autres activités</Text>
-  <View style={{flexDirection:'row',gap:7,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(category===skill?null:skill);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:13,padding:6,backgroundColor:p.card}}>
+  <View style={{flexDirection:'row',gap:7,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(category===skill?null:skill);setGroup(null);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:13,padding:6,backgroundColor:p.card}}>
    <EntretienArt skill={skill} accent={p.accent} size={58}/><Text style={{color:p.text,fontSize:11,fontWeight:'700'}}>{ENTRETIEN_LABELS[skill]}</Text>
   </Pressable>)}</View>
-  {category?<><TextInput placeholder="Rechercher une activité…" placeholderTextColor={p.muted} value={search} onChangeText={setSearch} style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:12,padding:12}}/>
-   {ENTRETIEN_TASKS.filter(t=>t.skill===category&&t.name.toLowerCase().includes(search.toLowerCase())).map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)} onPress={()=>setSelected(task)}/>)}</>:null}
+  {category?<><View style={{flexDirection:"row",flexWrap:"wrap",gap:7,marginBottom:9}}>{ENTRETIEN_GROUPS[category].map(item=><Pressable key={item.name} onPress={()=>setGroup(group===item.name?null:item.name)} style={{padding:9,borderWidth:1,borderColor:group===item.name?p.accent:p.line,borderRadius:11,backgroundColor:p.card}}><Text style={{color:p.text,fontSize:12}}>{item.name}</Text></Pressable>)}</View><TextInput placeholder="Rechercher une activité…" placeholderTextColor={p.muted} value={search} onChangeText={setSearch} style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:12,padding:12}}/>
+   {ENTRETIEN_TASKS.filter(t=>t.skill===category&&(!group||entretienGroupFor(t)===group)&&t.name.toLowerCase().includes(search.toLowerCase())).map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)} onPress={()=>setSelected(task)}/>)}</>:null}
   {selected?<View style={{backgroundColor:p.card,borderColor:p.accent,borderWidth:1,borderRadius:18,padding:15,marginTop:18,gap:12}}>
    <Text style={{color:p.text,fontSize:19,fontWeight:'900'}}>{selected.name}</Text>
    {selected.mode==='size'?<View style={{flexDirection:'row',gap:7}}>{(['small','medium','large'] as const).map((value,i)=><Pressable key={value} onPress={()=>setSize(value)} style={{flex:1,padding:12,borderRadius:12,borderWidth:1,borderColor:size===value?p.accent:p.line}}><Text style={{color:p.text,textAlign:'center'}}>{['Petite','Moyenne','Grande'][i]}</Text></Pressable>)}</View>:null}
