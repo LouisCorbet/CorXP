@@ -83,38 +83,58 @@ export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='
 }
 
 export function AvatarArt({id,size=56}:{id:string;size?:number}){
-  const variant=['warrior','mage','ranger','athlete','monk','alchemist'].includes(id)?id:'warrior';
-  const skin=variant==='ranger'?'#B67753':variant==='monk'?'#D49A70':'#E0B08A';
-  const outfit=variant==='mage'?'#6E69BD':variant==='ranger'?'#477A61':variant==='athlete'?'#2D9DAC':variant==='monk'?'#D9A449':variant==='alchemist'?'#9B6B53':'#7A8BAA';
+  // IDs historiques conservés pour les profils déjà enregistrés.
+  const ids=['warrior','mage','ranger','athlete','monk','alchemist'];
+  const i=Math.max(0,ids.indexOf(id));
+  const skins=['#F2BD96','#D99570','#BD8061','#E3AC86','#C38C65','#F0C09B'];
+  const hair=['#B56B35','#A94829','#27252C','#252333','#593D2D','#D6A15E'];
+  const clothes=['#45658B','#C36D79','#424B61','#806C9B','#4D837B','#3B8C98'];
+  const backdrop=['#C4DFF1','#F6D1D1','#F6D9AA','#DAD2EF','#CFE8D5','#BFE9E5'];
+  const skin=skins[i],h=hair[i],shirt=clothes[i];
   return <Svg width={size} height={size} viewBox="0 0 100 100">
-    <Circle cx="50" cy="50" r="48" fill={outfit} opacity={0.2}/>
-    <Path d="M12 94 Q15 67 40 64 L60 64 Q86 67 88 94Z" fill={outfit}/>
-    <Rect x="43" y="57" width="14" height="18" rx="4" fill={skin}/>
-    <EllipseFace skin={skin}/>
-    <Path d={variant==='mage'?'M17 38 L50 4 L81 38 L63 32 L68 45 H31 L36 32 Z':variant==='warrior'?'M26 31 L38 13 L50 20 L62 13 L74 31 L70 44 H30Z':variant==='ranger'?'M22 26 Q50 1 78 26 L86 33 H14Z':variant==='monk'?'M20 37 Q25 8 50 10 Q75 8 80 37 L72 35 L65 23 Q50 30 35 23 L28 35Z':variant==='alchemist'?'M25 35 L29 13 L71 13 L75 35Z':'M25 32 Q50 12 75 32 L70 37 Q50 23 30 37Z'} fill={outfit}/>
-    {variant==='warrior'?<Path d="M20 43 H80 L75 54 H25Z" fill="#ADBFC8" opacity={0.8}/>:null}
-    {variant==='athlete'?<Path d="M29 65 L38 78 L50 73 L62 78 L71 65" stroke="#E0F3FF" strokeWidth="5" fill="none"/>:null}
-    <Path d="M39 47 H45 M55 47 H61" stroke="#352822" strokeWidth="4" strokeLinecap="round"/>
-    <Path d="M44 58 Q50 62 56 58" stroke="#8F4C40" strokeWidth="2" fill="none"/>
+    <Circle cx="50" cy="50" r="49" fill={backdrop[i]}/>
+    <Path d="M4 93 Q8 68 37 65 H63 Q91 68 96 93 V100 H4Z" fill={shirt}/>
+    <Path d="M43 58 H57 V74 Q50 83 43 74Z" fill={skin}/>
+    {i===3?<Path d="M22 37 Q17 10 50 9 Q81 10 78 36 L82 65 L70 69 L65 29 L35 29 L30 69 L18 65Z" fill={h}/>:null}
+    <Path d="M27 38 Q25 14 50 15 Q76 14 73 38 L70 55 Q63 69 50 69 Q37 69 30 55Z" fill={skin}/>
+    <Path d={i===1?'M25 39 Q18 11 41 11 Q65 0 76 24 L72 41 L63 25 Q48 38 28 33Z':i===4?'M23 35 Q25 13 43 14 Q62 7 76 30 L69 39 Q53 23 31 40Z':i===5?'M25 35 Q28 11 51 13 Q71 10 76 34 Q60 24 46 31 L28 42Z':'M25 39 Q20 14 45 13 Q68 9 76 32 L71 41 Q61 23 48 29 L29 41Z'} fill={h}/>
+    {i===4?<G><Rect x="31" y="42" width="17" height="12" rx="5" stroke="#333B43" strokeWidth="2" fill="none"/><Rect x="52" y="42" width="17" height="12" rx="5" stroke="#333B43" strokeWidth="2" fill="none"/><Path d="M48 47 H52" stroke="#333B43" strokeWidth="2"/></G>:null}
+    <Path d="M38 45 H44 M56 45 H62" stroke="#42322E" strokeWidth="3" strokeLinecap="round"/>
+    <Path d="M44 58 Q50 63 56 58" stroke="#A85F54" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+    {i===2?<Path d="M37 59 Q50 75 63 59 Q58 77 50 78 Q42 77 37 59Z" fill={h}/>:null}
+    {i===0?<Path d="M19 76 L30 68 L35 88 M81 76 L70 68 L65 88" stroke="#D8E5EC" strokeWidth="5" fill="none"/>:null}
+    {i===3?<G><Path d="M20 41 Q12 50 20 63 M80 41 Q88 50 80 63" stroke="#F5F3F1" strokeWidth="8" fill="none"/><Rect x="13" y="43" width="10" height="20" rx="5" fill="#F5F3F1"/><Rect x="77" y="43" width="10" height="20" rx="5" fill="#F5F3F1"/></G>:null}
+    {i===4?<Path d="M19 18 Q49 2 79 18 L83 28 H17Z" fill="#39434A"/>:null}
+    {i===5?<Circle cx="69" cy="53" r="2.5" fill="#D7B562"/>:null}
   </Svg>;
-}
-function EllipseFace({skin}:{skin:string}){
-  return <G><Path d="M30 31 Q50 19 70 31 V50 Q68 69 50 69 Q32 69 30 50Z" fill={skin}/></G>;
 }
 
 export function ThemeArt({theme,size=100}:{theme:string;size?:number}){
-  const accent=theme==='earth'?'#B45E43':theme==='ocean'?'#49D6C5':theme==='forest'?'#E8BD77':theme==='ember'?'#E6BC7A':theme==='neon'?'#65E0DA':'#B6A4FF';
-  const bg=theme==='earth'?'#F3EBDD':theme==='ocean'?'#091B30':theme==='forest'?'#10271D':theme==='ember'?'#251517':theme==='neon'?'#0A0A18':'#101322';
-  return <Svg width={size} height={size*.62} viewBox="0 0 160 100">
-    <Rect x="1" y="1" width="158" height="98" rx="12" fill={bg} stroke={accent} strokeWidth="2"/>
-    {theme==='ocean'?<G><Path d="M0 60 Q25 38 50 60 T100 60 T160 60 M0 79 Q25 57 50 79 T100 79 T160 79" stroke={accent} strokeWidth="4" fill="none"/><Circle cx="120" cy="28" r="17" fill={accent} opacity={0.5}/></G>:
-      theme==='forest'?<G>{[25,65,110,140].map((x,i)=><G key={x}><Path d={`M${x} 85 V${40+i*4}`} stroke="#7E9D60" strokeWidth="5"/><Path d={`M${x} 13 L${x-20} 61 H${x+20}Z`} fill={i%2===0?"#5D947D":"#B3C97E"} opacity={0.85}/></G>)}</G>:
-      theme==='ember'?<G>{[20,50,80,115].map((x,i)=><Path key={x} d={`M${x} 86 Q${x-19} 58 ${x+3} 38 Q${x+12} 60 ${x+12} 25 Q${x+35} 63 ${x+12} 85Z`} fill={i%2?accent:'#D9563F'} opacity={0.75}/>)}</G>:
-      theme==='neon'?<G><Path d="M5 80 H155 M19 82 L50 20 L85 81 L115 18 L151 81" stroke={accent} strokeWidth="4" fill="none"/><Circle cx="129" cy="26" r="15" stroke="#4DE8E9" strokeWidth="3" fill="none"/></G>:
-      theme==='earth'?<G><Path d="M4 76 Q44 11 80 43 T156 25 M10 91 Q62 44 104 89" fill="none" stroke={accent} strokeWidth="5"/><Path d="M63 58 Q40 27 29 44 Q34 66 63 58 M100 57 Q131 33 141 52 Q121 73 100 57" fill="#729A7C"/></G>:
-      <G><Path d="M15 80 L40 21 L67 80 L96 21 L144 80" stroke={accent} strokeWidth="5" fill="none"/><Path d="M80 13 L87 40 L114 46 L87 53 L80 78 L73 53 L46 46 L73 40Z" fill={accent} opacity={0.85}/></G>}
-    <Rect x="16" y="83" width="128" height="5" rx="2" fill={accent} opacity={0.4}/>
-    <Rect x="16" y="83" width="70" height="5" rx="2" fill={accent}/>
+  // Vignettes cohérentes : aperçu d'interface avec vrais contrastes de chaque palette.
+  const themes:Record<string,{bg:string;surface:string;accent:string;secondary:string;ink:string}>= {
+    dark:{bg:'#101322',surface:'#30374F',accent:'#B6A4FF',secondary:'#72C6D9',ink:'#F3F0FF'},
+    earth:{bg:'#F3EBDD',surface:'#FFF9ED',accent:'#B45E43',secondary:'#729A7C',ink:'#342E27'},
+    ocean:{bg:'#091B30',surface:'#17354C',accent:'#49D6C5',secondary:'#E7B66B',ink:'#E5F5FF'},
+    forest:{bg:'#10271D',surface:'#284B3C',accent:'#E8BD77',secondary:'#78B7A5',ink:'#E9F7E8'},
+    ember:{bg:'#251517',surface:'#493039',accent:'#E6BC7A',secondary:'#DD736A',ink:'#FFF0DE'},
+    neon:{bg:'#0A0A18',surface:'#25233C',accent:'#65E0DA',secondary:'#D98DEA',ink:'#F6EFFF'}
+  };
+  const t=themes[theme]??themes.dark;
+  return <Svg width={size} height={size*0.68} viewBox="0 0 160 108">
+    <Rect x="1" y="1" width="158" height="106" rx="12" fill={t.bg}/>
+    <Rect x="11" y="10" width="138" height="15" rx="5" fill={t.surface}/>
+    <Circle cx="21" cy="17.5" r="4" fill={t.accent}/><Rect x="32" y="15" width="51" height="5" rx="2.5" fill={t.ink} opacity={0.7}/>
+    <Rect x="11" y="34" width="85" height="58" rx="8" fill={t.surface}/>
+    <Rect x="20" y="44" width="44" height="7" rx="3" fill={t.ink} opacity={0.85}/>
+    <Rect x="20" y="57" width="66" height="4" rx="2" fill={t.ink} opacity={0.3}/>
+    <Rect x="20" y="67" width="52" height="4" rx="2" fill={t.ink} opacity={0.3}/>
+    <Rect x="20" y="78" width="53" height="8" rx="4" fill={t.accent}/>
+    <Rect x="103" y="34" width="46" height="58" rx="8" fill={t.surface}/>
+    <Circle cx="126" cy="53" r="12" fill={t.secondary} opacity={0.25}/>
+    <Path d="M117 53 L124 61 L137 44" stroke={t.secondary} strokeWidth="5" fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+    <Rect x="111" y="76" width="30" height="5" rx="2.5" fill={t.ink} opacity={0.55}/>
+    <Rect x="11" y="98" width="90" height="3" rx="1.5" fill={t.accent} opacity={0.8}/>
+    <Rect x="104" y="98" width="45" height="3" rx="1.5" fill={t.secondary}/>
   </Svg>;
 }
 /** Miniatures de sous-catégories : silhouette anatomique stylisée et muscle mis en évidence. */
