@@ -14,22 +14,15 @@ const themes={
 };
 function icon({bg,accent,ink},style='foreground'){
   const mono=style==='monochrome';
-  const color=mono?'#FFFFFF':ink,edge=mono?'#FFFFFF':accent;
   const background=style==='legacy'? `<rect width="1024" height="1024" fill="${bg}"/>`:'';
-  // Le dessin reste au centre de la zone de sécurité des icônes adaptatives Android.
+  // Lettres XP épaisses, sans ornement, centrées dans la zone de sécurité Android.
+  // Le même monogramme est recoloré selon le thème actif.
+  const xColor=mono?'#FFFFFF':accent;
+  const pColor=mono?'#FFFFFF':ink;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  ${background}
-  <circle cx="512" cy="512" r="300" fill="${mono?'none':accent}" fill-opacity="${mono?'0':'0.11'}" stroke="${edge}" stroke-width="24"/>
-  <circle cx="512" cy="512" r="258" fill="none" stroke="${edge}" stroke-opacity="${mono?'1':'0.38'}" stroke-width="8"/>
-  <path d="M512 284 L529 330 L576 346 L529 363 L512 409 L495 363 L448 346 L495 330Z" fill="${edge}"/>
-  <!-- Crystal of experience: single brand shape for every domain -->
-  <path d="M512 258 L665 366 L705 518 L512 750 L319 518 L359 366 Z" fill="${edge}" opacity="${mono?'1':'0.9'}"/>
-  <path d="M512 258 L512 750 L319 518 L359 366 Z" fill="${color}" opacity="${mono?'1':'0.8'}"/>
-  <path d="M359 366 L665 366 L705 518 L319 518 Z" fill="${edge}" opacity="${mono?'1':'0.45'}"/>
-  <path d="M359 366 L512 430 L665 366 M319 518 L512 430 L705 518 M512 430 L512 750" fill="none" stroke="${mono?bg:color}" stroke-opacity="${mono?'0.13':'0.75'}" stroke-width="13" stroke-linejoin="round"/>
-  <path d="M512 197 L527 227 L559 241 L527 254 L512 285 L497 254 L465 241 L497 227 Z" fill="${color}"/>
-  <path d="M254 349 L264 368 L286 377 L264 387 L254 406 L245 387 L223 377 L245 368 Z M770 349 L780 368 L802 377 L780 387 L770 406 L760 387 L738 377 L760 368 Z" fill="${edge}"/>
-  <path d="M421 803 L512 864 L603 803 M447 858 L512 901 L577 858" stroke="${edge}" stroke-width="20" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    ${background}
+    <path d="M260 338 H359 L435 449 L511 338 H609 L489 508 L615 686 H515 L435 568 L355 686 H255 L382 508 Z" fill="${xColor}"/>
+    <path d="M625 338 H760 C855 338 906 387 906 474 C906 563 853 612 758 612 H718 V686 H625 Z M718 420 V530 H755 C796 530 813 512 813 475 C813 438 796 420 755 420 Z" fill="${pColor}"/>
   </svg>`;
 }
 async function run(){
@@ -39,6 +32,6 @@ async function run(){
       await sharp(Buffer.from(icon(palette,kind))).png().toFile(path.join(root,`${name}-${kind}.png`));
     }
   }
-  console.log('[CorXP] Icônes cristal générées pour 6 thèmes.');
+  console.log('[CorXP] Icônes XP générées pour 6 thèmes.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
