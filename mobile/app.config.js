@@ -1,3 +1,8 @@
+const {execFileSync}=require('node:child_process');
+const {resolve}=require('node:path');
+const repoRoot=resolve(__dirname,'..');
+function git(...args){try{return execFileSync('git',args,{cwd:repoRoot,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}catch{return ''}}
+const changelog=git('log','-n','12','--no-merges','--pretty=format:%s').split('\n').filter(Boolean);
 const iconThemes=['earth','ocean','forest','ember','neon'];
 const alternateIcons=Object.fromEntries(iconThemes.map(name=>[name,{
   android:{
@@ -76,7 +81,8 @@ module.exports = {
       './plugins/withCorxpReleaseSigning'
     ],
     extra: {
-      deployment: 'local-first'
+      deployment: 'local-first',
+      changelog
     }
   }
 };
