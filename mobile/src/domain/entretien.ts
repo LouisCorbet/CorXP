@@ -26,21 +26,22 @@ export const ENTRETIEN_TASKS:EntretienTask[]=[
  ['Ranger les médicaments',70],['Ranger une étagère ou un tiroir',75]
  ]),
  ...tasks('maintenance',[
- ['Réparation',0,'size'],['Entretien technique',0,'size'],
+ ['Réparation',3,'minutes'],['Entretien technique',3,'minutes'],
  ['Installer un équipement ou meuble',175],['Travaux',4,'minutes'],
- ['Arroser les plantes',20],['Faire une maintenance informatique',125],
+ ['Arroser les plantes',20],['Faire une maintenance informatique',3,'minutes'],
  ['Maintenance de véhicule',3,'minutes'],['Faire un voyage à la déchetterie',175]
  ])
-];
+].map(task=>task.id==='rangement-1'?{...task,skill:'nettoyage' as const}:task);
 export const ENTRETIEN_GROUPS:Record<EntretienSkill,{name:string;ids:number[]}[]>={
  nettoyage:[
  {name:'Sols et surfaces',ids:[1,2,8,9,10,11,14,15,16,19,20]},
  {name:'Cuisine et sanitaires',ids:[3,4,5,6,12,13,17,18,27]},
  {name:'Déchets et animaux',ids:[21,22,23,28,29,30]},
- {name:'Voiture et textiles',ids:[7,24,25,26]}
+ {name:'Voiture et textiles',ids:[7,24,25,26]},
+ {name:'Linge et machines',ids:[]}
  ],
  rangement:[
- {name:'Linge',ids:[1,2,3,4]},
+ {name:'Linge',ids:[2,3,4]},
  {name:'Organisation',ids:[5,6,7,8,11,12]},
  {name:'Cuisine',ids:[9,10]}
  ],
@@ -50,6 +51,7 @@ export const ENTRETIEN_GROUPS:Record<EntretienSkill,{name:string;ids:number[]}[]
  ]
 };
 export function entretienGroupFor(task:EntretienTask):string{
+ if(task.id==='rangement-1')return 'Linge et machines';
  const index=Number(task.id.split('-')[1]);
  return ENTRETIEN_GROUPS[task.skill].find(group=>group.ids.includes(index))?.name??'Autres';
 }
@@ -92,7 +94,7 @@ export const ENTRETIEN_ACHIEVEMENTS:EntretienAchievement[]=[
  ...rankAchievements('evier','Bob l’éponge','Éviers nettoyés','nettoyage','mastery',[5,15,40,100,200,350,500,750,1000],'nettoyage-11'),
  ...rankAchievements('vitres','Maniacodépressif','Lavage des vitres','nettoyage','mastery',[1,3,6,12,24,36,50,70,100],'nettoyage-3'),
  ...rankAchievements('litiere','Sac à crottes','Litières vidées','nettoyage','mastery',[5,20,50,120,250,400,600,900,1300],'nettoyage-28'),
- ...rankAchievements('linge','Maître du linge','Lessives lancées','rangement','mastery',[5,20,50,100,200,300,450,650,900],'rangement-1'),
+ ...rankAchievements('linge','Maître du linge','Lessives lancées','nettoyage','mastery',[5,20,50,100,200,300,450,650,900],'rangement-1'),
  ...rankAchievements('placard','Tetris domestique','Placards rangés','rangement','mastery',[1,3,6,12,24,36,50,70,100],'rangement-7'),
  ...rankAchievements('reparation','MacGyver du dimanche','Réparations','maintenance','mastery',[1,3,6,12,24,40,60,90,130],'maintenance-1'),
  ...ENTRETIEN_SKILLS.flatMap(skill=>rankAchievements(`assidu-${skill}`,'Toujours sur le pont','Semaines actives consécutives',skill,'streak',ENTRETIEN_MILESTONES)),
@@ -135,4 +137,19 @@ export function calculateEntretien(entries:readonly EntretienEntry[]):EntretienS
   entriesWithXp.push({entry,activityXp,achievementXp});
  }
  return {domainXp,skills,unlocks,entriesWithXp};
+}
+
+/** Progression des succès, calculée sur les activités enregistrées. */
+export function entretienAchievementValue(entries:readonly EntretienEntry[],achievement:EntretienAchievement):number{
+ const matching=entries.filter(e=>ENTRETIEN_TASKS.find(t=>t.id===e.taskId)?.skill===achievement.skill);
+ if(achievement.kind==='mastery')return matching.filter(e=>e.taskId===achievement.taskId).length;
+ if(achievement.kind==='variety')return new Set(matching.map(e=>e.taskId)).size;
+ const weeks=[...new Set(matching.map(e=>weekIndex(e.localDay)))].sort((a,b)=>a-b);
+ let longest=0,current=0,previous:number|undefined;
+ for(const week of weeks){
+  current=previous!==undefined&&week===previous+1?current+1:1;
+  longest=Math.max(longest,current);
+  previous=week;
+ }
+ return longest;
 }
