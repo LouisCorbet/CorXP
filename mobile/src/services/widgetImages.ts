@@ -67,5 +67,5 @@ export async function prepareEntretienWidgetImages():Promise<{accentIconUri:stri
   await new File(asset.localUri).copy(target);
   uris.push(target.uri);
  }
- return {accentIconUri:uris[0],inkIconUri:uris[1]};
+ return {accentIconUri:uris[0],inkIconUri:uris[1],shadeIconUri:uris[2]};
 }
