@@ -357,7 +357,17 @@ export default function App(){
       </View>:null}
       {screen==='changelog'?<View>
         <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
-        {(Constants.expoConfig?.extra?.changelog as string[]|undefined ?? ['Catalogue d’exercices enrichi, illustrations et navigation améliorées.']).map((entry,index)=><Card p={p} key={index}><Text style={{color:p.text}}>{entry}</Text></Card>)}
+        <Text style={{color:p.muted,marginBottom:12}}>Historique des changements de l'application, du plus récent au plus ancien.</Text>
+        {((Constants.expoConfig?.extra?.changelog as {type:string;title:string;hash?:string}[]|undefined)??[{type:'feat',title:'Catalogue d’exercices enrichi, illustrations et navigation améliorées.'}]).map((entry,index)=>{
+          const kind=entry.type==='fix'?'FIX':entry.type==='feat'?'FEAT':entry.type==='perf'?'PERF':entry.type==='refactor'?'REFACTOR':'AUTRE';
+          const chip=entry.type==='fix'?'#D97B73':entry.type==='feat'?p.accent:entry.type==='perf'?'#74B8A3':p.muted;
+          return <View key={entry.hash??index} style={{backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:13,padding:13,marginBottom:9,flexDirection:'row',alignItems:'flex-start',gap:10}}>
+            <View style={{backgroundColor:chip+'24',borderColor:chip,borderWidth:1,borderRadius:7,paddingHorizontal:7,paddingVertical:4,minWidth:54,alignItems:'center'}}>
+              <Text style={{color:chip,fontWeight:'900',fontSize:10}}>{kind}</Text>
+            </View>
+            <Text style={{color:p.text,fontSize:14,lineHeight:20,flex:1}}>{entry.title}</Text>
+          </View>;
+        })}
       </View>:null}
       {screen==='profile'?<View>
         <Text style={{color:p.muted,marginBottom:8}}>Personnalise ton personnage, tes couleurs et tes rappels.</Text>
@@ -377,17 +387,17 @@ export default function App(){
         {section('Avatar')}
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
           {([
-            ['warrior','Guerrier'],['mage','Mage'],['ranger','Rôdeuse'],
-            ['athlete','Athlète'],['monk','Moine'],['alchemist','Alchimiste']
+            ['warrior','Alex'],['mage','Camille'],['ranger','Noah'],
+            ['athlete','Léa'],['monk','Sacha'],['alchemist','Charlie']
           ] as const).map(([id,label])=><Pressable key={id} onPress={()=>updateProfile({...profile,avatar:id})}
-            style={({pressed})=>({width:'30%',alignItems:'center',padding:9,borderRadius:14,borderWidth:2,borderColor:profile.avatar===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card})}>
+            style={({pressed})=>({width:'31%',alignItems:'center',padding:9,borderRadius:14,borderWidth:2,borderColor:profile.avatar===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card})}>
             <AvatarArt id={id} size={70}/><Text style={{color:p.text,fontSize:12,fontWeight:'700'}}>{label}</Text>
           </Pressable>)}
         </View>
         {section('Thème')}
         <View style={{flexDirection:'row',flexWrap:'wrap'}}>
           {([
-            ['dark','Dark RPG'],['earth','Light organique'],['ocean','Océan'],['forest','Forêt'],
+            ['dark','Nuit'],['earth','Light organique'],['ocean','Océan'],['forest','Forêt'],
             ['ember','Braises'],['neon','Néon']
           ] as const).map(([id,label])=><View key={id} style={{width:'50%'}}>
             <Pressable onPress={()=>updateProfile({...profile,theme:id})}
