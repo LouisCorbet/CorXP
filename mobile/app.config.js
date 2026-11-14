@@ -2,7 +2,12 @@ const {execFileSync}=require('node:child_process');
 const {resolve}=require('node:path');
 const repoRoot=resolve(__dirname,'..');
 function git(...args){try{return execFileSync('git',args,{cwd:repoRoot,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}catch{return ''}}
-const changelog=git('log','-n','12','--no-merges','--pretty=format:%s').split('\n').filter(Boolean);
+const changelog=git('log','-n','60','--no-merges','--pretty=format:%h%x09%s').split('\n').filter(Boolean).map(line=>{
+  const [hash,...rest]=line.split('\t');
+  const subject=rest.join(' ').trim();
+  const match=/^(feat|fix|perf|refactor|docs|build|chore|test)(?:\\([^)]*\\))?!?:\\s*(.+)$/i.exec(subject);
+  return {hash,type:match?match[1].toLowerCase():'other',title:match?match[2]:subject};
+}).filter(entry=>['feat','fix','perf','refactor'].includes(entry.type)).slice(0,24);
 const iconThemes=['earth','ocean','forest','ember','neon'];
 const alternateIcons=Object.fromEntries(iconThemes.map(name=>[name,{
   android:{
