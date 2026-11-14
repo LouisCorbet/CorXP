@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
 import {Alert,Modal,Pressable,Text,TextInput,View} from 'react-native';
 import Svg,{Circle,Rect,Path,Line,Ellipse} from 'react-native-svg';
-import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,ENTRETIEN_TIERS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
+import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
 import type {UiPalette} from './ExercisePicker';
 
 export function EntretienArt({skill,size=88,accent='#9D8BFF'}:{skill:EntretienSkill|'domain';size?:number;accent?:string}){
