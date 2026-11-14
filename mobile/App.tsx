@@ -336,13 +336,9 @@ export default function App(){
           else go(screen==='profile'||screen==='domain'?'home':'domain');
         }}/>
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
-          {{profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité'}[screen]}
+          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité'}[screen]}
         </Text>
-        {screen==='changelog'?<View>
-        <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
-        {(Constants.expoConfig?.extra?.changelog as string[]|undefined ?? ['Catalogue d’exercices enrichi, illustrations et navigation améliorées.']).map((entry,index)=><Card p={p} key={index}><Text style={{color:p.text}}>{entry}</Text></Card>)}
-      </View>:null}
-      {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
+        {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
       </View>:null}
       {screen==='home'?<View>
         <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:undefined}/>
@@ -358,6 +354,10 @@ export default function App(){
           </View>
           <Progress xp={summary.domainXp} p={p}/>
         </Pressable>
+      </View>:null}
+      {screen==='changelog'?<View>
+        <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
+        {(Constants.expoConfig?.extra?.changelog as string[]|undefined ?? ['Catalogue d’exercices enrichi, illustrations et navigation améliorées.']).map((entry,index)=><Card p={p} key={index}><Text style={{color:p.text}}>{entry}</Text></Card>)}
       </View>:null}
       {screen==='profile'?<View>
         <Text style={{color:p.muted,marginBottom:8}}>Personnalise ton personnage, tes couleurs et tes rappels.</Text>
