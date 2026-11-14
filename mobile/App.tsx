@@ -244,7 +244,7 @@ export default function App(){
       }),
       prepareEntretienWidgetImages().catch(error=>{
         console.warn('CorXP widget entretien',error);
-        return {accentIconUri:'',inkIconUri:''};
+        return {accentIconUri:'',inkIconUri:'',shadeIconUri:''};
       }),
       prepareGlobalWidgetImage().catch(error=>{
         console.warn('CorXP widget global',error);
