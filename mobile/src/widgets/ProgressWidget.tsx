@@ -33,7 +33,7 @@ const ProgressWidgetView = (props: ProgressProps) => {
               tint={props.accentColor}
               contentDescription="Musculation"
               modifiers={[size(52, 52)]}
-            /> : <Text color={props.accentColor}>◉</Text>}
+            /> : <Text color={props.accentColor} style={{fontSize:29}}>🏋</Text>}
             {props.inkIconUri ? <Image
               source={{ uri: props.inkIconUri }}
               tint={props.textColor}
