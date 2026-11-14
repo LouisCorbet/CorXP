@@ -21,7 +21,7 @@ import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTextu
 import { EntryScreen } from './src/components/EntryScreen';
 import { EntretienArt, EntretienDomain, EntretienEntryScreen } from './src/components/EntretienScreens';
 import { calculateEntretien, entretienProgress, type EntretienEntry } from './src/domain/entretien';
-import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
+import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
@@ -262,6 +262,7 @@ export default function App(){
   };
   const go=(s:Screen)=>setScreen(s);
   const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
+  const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
   const saveEntretien=(entry:EntretienEntry)=>{try{saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());go('entretien');}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
   const updateReminder=async(next:ReminderSettings)=>{
     await scheduleMotivation(next,progress.level);
@@ -428,7 +429,7 @@ export default function App(){
         {section('Notifications')}
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
       </View>:null}
-      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onEntry={()=>go('entretien-entry')}/>:null}
+      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onEntry={()=>go('entretien-entry')} onDelete={removeEntretien}/>:null}
       {screen==='entretien-entry'?<EntretienEntryScreen p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien}/>:null}
       {screen==='domain'?<View>
         <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
