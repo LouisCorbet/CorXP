@@ -53,10 +53,11 @@ export function entretienBaseXp(entry:EntretienEntry):number{
  if(task.mode==='size'){
   const values=task.id==='maintenance-1'?[75,175,350]:[60,140,280];
   const index=({small:0,medium:1,large:2} as const)[entry.size??'small'];
+  if(index===undefined)throw new RangeError('Taille invalide');
   return values[index];
  }
  if(task.mode==='minutes'){
-  if(!Number.isFinite(entry.minutes)||entry.minutes!<10||entry.minutes!>240)throw new RangeError('Durée entre 10 et 240 minutes requise');
+  if(typeof entry.minutes!=='number'||!Number.isFinite(entry.minutes)||entry.minutes<1||entry.minutes>1440)throw new RangeError('Durée entre 1 et 1440 minutes requise');
   return task.xp*entry.minutes!;
  }
  return task.xp;
@@ -74,11 +75,14 @@ export const ENTRETIEN_ACHIEVEMENTS:EntretienAchievement[]=[
  ...rankAchievements('reparation','MacGyver du dimanche','Réparations','maintenance','mastery',[1,3,6,12,24,40,60,90,130],'maintenance-1'),
  ...ENTRETIEN_SKILLS.flatMap(skill=>rankAchievements(`assidu-${skill}`,'Toujours sur le pont','Semaines actives consécutives',skill,'streak',ENTRETIEN_MILESTONES)),
  ...ENTRETIEN_SKILLS.flatMap(skill=>rankAchievements(`variete-${skill}`,'Couteau suisse','Activités différentes réalisées',skill,'variety',
-  skill==='nettoyage'?[2,4,6,9,12,16,20,25,30]:skill==='rangement'?[1,2,3,4,5,7,9,11,12]:[1,2,3,4,5,6,7,8,8]))
+  skill==='nettoyage'?[2,4,6,9,12,16,20,25,30]:skill==='rangement'?[1,2,3,4,5,7,9,11,12]:[1,2,3,4,5,6,7,8,8,8]))
 ];
 export type EntretienSummary={domainXp:number;skills:Record<EntretienSkill,number>;unlocks:{id:string;at:string;rewardXp:number}[];entriesWithXp:{entry:EntretienEntry;activityXp:number;achievementXp:number}[]};
 function weekIndex(day:string):number {
- const d=new Date(day+'T12:00:00Z');return Math.floor((d.getTime()-((d.getUTCDay()+6)%7)*86400000)/604800000);
+ const d=new Date(day+'T12:00:00Z');
+ if(Number.isNaN(d.getTime()))throw new RangeError('Date invalide');
+ const monday=d.getTime()-((d.getUTCDay()+6)%7)*86400000;
+ return Math.round((monday-Date.UTC(1970,0,5,12))/604800000);
 }
 export function calculateEntretien(entries:readonly EntretienEntry[]):EntretienSummary{
  const skills:Record<EntretienSkill,number>={nettoyage:0,rangement:0,maintenance:0};
