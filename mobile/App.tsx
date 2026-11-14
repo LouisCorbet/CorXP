@@ -397,6 +397,9 @@ export default function App(){
             </Pressable>
           </View>)}
         </View>
+        {section('Application')}
+        <Text style={{color:p.muted,marginBottom:7}}>Version {Constants.expoConfig?.version??'développement'}</Text>
+        <Action p={p} label="Voir le changelog" onPress={()=>go('changelog')}/>
         {section('Notifications')}
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
       </View>:null}
