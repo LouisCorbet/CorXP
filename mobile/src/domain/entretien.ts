@@ -32,6 +32,27 @@ export const ENTRETIEN_TASKS:EntretienTask[]=[
  ['Maintenance de véhicule',3,'minutes'],['Faire un voyage à la déchetterie',175]
  ])
 ];
+export const ENTRETIEN_GROUPS:Record<EntretienSkill,{name:string;ids:number[]}[]>={
+ nettoyage:[
+ {name:'Sols et surfaces',ids:[1,2,8,9,10,11,14,15,16,19,20]},
+ {name:'Cuisine et sanitaires',ids:[3,4,5,6,12,13,17,18,27]},
+ {name:'Déchets et animaux',ids:[21,22,23,28,29,30]},
+ {name:'Voiture et textiles',ids:[7,24,25,26]}
+ ],
+ rangement:[
+ {name:'Linge',ids:[1,2,3,4]},
+ {name:'Organisation',ids:[5,6,7,8,11,12]},
+ {name:'Cuisine',ids:[9,10]}
+ ],
+ maintenance:[
+ {name:'Réparations et travaux',ids:[1,2,3,4]},
+ {name:'Entretien courant',ids:[5,6,7,8]}
+ ]
+};
+export function entretienGroupFor(task:EntretienTask):string{
+ const index=Number(task.id.split('-')[1]);
+ return ENTRETIEN_GROUPS[task.skill].find(group=>group.ids.includes(index))?.name??'Autres';
+}
 export const ENTRETIEN_SKILLS:EntretienSkill[]=['nettoyage','rangement','maintenance'];
 export const ENTRETIEN_LABELS:Record<EntretienSkill,string>={nettoyage:'Nettoyage',rangement:'Rangement',maintenance:'Maintenance'};
 export type EntretienEntry={id:string;taskId:string;createdAt:string;localDay:string;size?:'small'|'medium'|'large';minutes?:number};
