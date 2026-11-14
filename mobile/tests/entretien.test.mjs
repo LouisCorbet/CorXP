@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ENTRETIEN_TASKS,ENTRETIEN_SKILLS,ENTRETIEN_ACHIEVEMENTS,entretienBaseXp,entretienLevelCost,entretienProgress,calculateEntretien} from '../src/domain/entretien.ts';
+import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_ACHIEVEMENTS,entretienBaseXp,entretienLevelCost,entretienProgress,calculateEntretien} from '../src/domain/entretien.ts';
 const entry=(id,taskId,day,options={})=>({id,taskId,localDay:day,createdAt:day+'T12:00:00.000Z',...options});
 test('catalogue complet 30/12/8',()=>{
  assert.equal(ENTRETIEN_TASKS.length,50);
@@ -35,5 +35,23 @@ test('rangs de succès cohérents',()=>{
   assert.ok(a.rank>=0&&a.rank<9);
   assert.ok(a.rewardXp>0);
   assert.ok(ENTRETIEN_SKILLS.includes(a.skill));
+ }
+});
+
+test('chaque activité appartient à une seule sous-catégorie',()=>{
+ for(const task of ENTRETIEN_TASKS){
+  const number=Number(task.id.split('-')[1]);
+  const matches=ENTRETIEN_GROUPS[task.skill].filter(group=>group.ids.includes(number));
+  assert.equal(matches.length,1,task.name);
+  assert.equal(entretienGroupFor(task),matches[0].name);
+ }
+});
+test('les rangs d’une même série sont strictement croissants',()=>{
+ const series=new Map();
+ for(const achievement of ENTRETIEN_ACHIEVEMENTS){
+  const key=achievement.id.replace(/-\\d+$/,'');
+  const previous=series.get(key);
+  if(previous!==undefined)assert.ok(achievement.target>previous,key);
+  series.set(key,achievement.target);
  }
 });
