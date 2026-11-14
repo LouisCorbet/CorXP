@@ -29,3 +29,10 @@ export function toggleEntretienFavorite(id:string):void{
   db.runSync('DELETE FROM entretien_favorites WHERE task_id=?',[id]);
  else db.runSync('INSERT INTO entretien_favorites(task_id) VALUES(?)',[id]);
 }
+
+export function updateEntretienEntry(entry:EntretienEntry):void{
+ ensureEntretienSchema();
+ const db=initializeDatabase();
+ if(!db.getFirstSync('SELECT id FROM entretien_entries WHERE id=?',[entry.id]))throw new Error('Activité introuvable');
+ db.runSync('UPDATE entretien_entries SET local_day=?,created_at=?,payload=? WHERE id=?',[entry.localDay,entry.createdAt,JSON.stringify(entry),entry.id]);
+}
