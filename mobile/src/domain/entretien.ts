@@ -39,12 +39,13 @@ export const ENTRETIEN_REWARDS=[100,250,500,1250,3000,6250,12500,25000,50000] as
 export const ENTRETIEN_TIERS=['Quartz','Émeraude','Saphir','Rubis','Diamant','Diamant II','Diamant III','Diamant IV','Diamant V'] as const;
 export const ENTRETIEN_MILESTONES=[3,6,12,26,52,78,104,156,260] as const;
 export function entretienLevelCost(level:number):number {
- if(!Number.isInteger(level)||level<1)throw new RangeError('Niveau invalide');
+ if(!Number.isSafeInteger(level)||level<1)throw new RangeError('Niveau invalide');
  return Math.ceil(9.5*Math.pow(level,1.5));
 }
 export function entretienProgress(total:number){
- let level=1,remaining=Math.max(0,total);
- while(remaining>=entretienLevelCost(level)){remaining-=entretienLevelCost(level);level++;}
+ if(!Number.isFinite(total)||total<0)throw new RangeError('XP invalides');
+ let level=1,remaining=total;
+ while(remaining>=entretienLevelCost(level)){remaining-=entretienLevelCost(level);level++;if(!Number.isSafeInteger(level))throw new RangeError('Niveau trop élevé');}
  return {level,earnedInLevel:remaining,requiredForNext:entretienLevelCost(level)};
 }
 export function entretienBaseXp(entry:EntretienEntry):number{
