@@ -46,8 +46,7 @@ function Bar({xp,p}:{xp:number;p:UiPalette}){
 function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalette;favorite:boolean;onStar:()=>void;onPress?:()=>void}){
  return <View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:p.line,paddingVertical:9,gap:8}}>
   <Pressable accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'} onPress={onStar} style={{padding:6}}><Text style={{color:favorite?'#E8B34B':p.muted,fontSize:23}}>{favorite?'★':'☆'}</Text></Pressable>
-  <Pressable onPress={onPress} style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></Pressable>
-  <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text>
+  <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress?'button':undefined} accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} style={{flex:1,flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></View><Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text></Pressable>
 
  </View>;
 }
@@ -98,7 +97,7 @@ export function EntretienAchievements({p,entries}:{p:UiPalette;entries:Entretien
   {ENTRETIEN_SKILLS.map(skill=><View key={skill} style={{marginBottom:18}}>
    <Text style={{color:p.text,fontSize:18,fontWeight:'900',marginBottom:8}}>{ENTRETIEN_LABELS[skill]}</Text>
    {ENTRETIEN_ACHIEVEMENTS.filter(a=>a.skill===skill).map(a=><View key={a.id} style={{backgroundColor:p.card,borderColor:unlocked.has(a.id)?p.accent:p.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:7,opacity:unlocked.has(a.id)?1:.8}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:p.text,fontWeight:'800',flex:1}}>{unlocked.has(a.id)?'✓  ':''}{a.title} · {ENTRETIEN_TIERS[a.rank]??a.rank}</Text><Text style={{color:p.accent,fontWeight:'800'}}>+{a.rewardXp} XP</Text></View>
+    <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:p.text,fontWeight:'800',flex:1}}>{unlocked.has(a.id)?'✓  ':''}{a.title}</Text><Text style={{color:p.accent,fontWeight:'800'}}>+{a.rewardXp} XP</Text></View>
     <Text style={{color:p.muted,fontSize:12,marginTop:4}}>{a.description} · Objectif : {a.target}</Text>
    </View>)}
   </View>)}
