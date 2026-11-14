@@ -14,6 +14,7 @@ import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
 import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
+import EntretienProgressWidget from './src/widgets/EntretienProgressWidget';
 import { globalProgressFromDomains } from './src/domain/globalProgress';
 import { prepareDomainWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
@@ -204,7 +205,9 @@ export default function App(){
   const p=PALETTES[profile.theme] ?? PALETTES.dark;
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
-  const globalProgress=globalProgressFromDomains([summary.domainXp,calculateEntretien(entretienEntries).domainXp]);
+  const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
+  const entretienWidgetProgress=entretienProgress(entretienSummary.domainXp);
+  const globalProgress=globalProgressFromDomains([summary.domainXp,entretienSummary.domainXp]);
   const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
   useEffect(()=>{
     try{
@@ -238,6 +241,13 @@ export default function App(){
         level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
         requiredForNext:progress.requiredForNext,...palette,...domainImages
       });
+      EntretienProgressWidget.updateSnapshot({
+        level:entretienWidgetProgress.level,totalXp:entretienSummary.domainXp,
+        earnedInLevel:entretienWidgetProgress.earnedInLevel,
+        requiredForNext:entretienWidgetProgress.requiredForNext,
+        cardColor:palette.cardColor,accentColor:palette.accentColor,
+        textColor:palette.textColor,mutedColor:palette.mutedColor
+      });
       GlobalProgressWidget.updateSnapshot({
         level:globalProgress.level,totalXp:globalProgress.totalXp,
         earnedInLevel:globalProgress.earnedInLevel,
@@ -245,7 +255,7 @@ export default function App(){
       });
     }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
-  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme]);
+  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme]);
   // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
   // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
   useEffect(()=>{
