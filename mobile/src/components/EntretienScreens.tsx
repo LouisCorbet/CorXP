@@ -1,7 +1,7 @@
 import React,{useState} from 'react';
-import {Alert,Pressable,Text,TextInput,View} from 'react-native';
+import {Alert,Modal,Pressable,Text,TextInput,View} from 'react-native';
 import Svg,{Circle,Rect,Path,Line,Ellipse} from 'react-native-svg';
-import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,ENTRETIEN_TIERS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
+import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_LABELS,ENTRETIEN_ACHIEVEMENTS,entretienProgress,entretienBaseXp,calculateEntretien,type EntretienSkill,type EntretienTask,type EntretienEntry} from '../domain/entretien';
 import type {UiPalette} from './ExercisePicker';
 
 export function EntretienArt({skill,size=88,accent='#9D8BFF'}:{skill:EntretienSkill|'domain';size?:number;accent?:string}){
@@ -46,48 +46,88 @@ function Bar({xp,p}:{xp:number;p:UiPalette}){
 function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalette;favorite:boolean;onStar:()=>void;onPress?:()=>void}){
  return <View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:p.line,paddingVertical:9,gap:8}}>
   <Pressable accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'} onPress={onStar} style={{padding:6}}><Text style={{color:favorite?'#E8B34B':p.muted,fontSize:23}}>{favorite?'★':'☆'}</Text></Pressable>
-  <Pressable onPress={onPress} style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></Pressable>
-  <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text>
-  {onPress?<Pressable accessibilityLabel="Saisir cette activité" onPress={onPress} style={{backgroundColor:p.raised,borderRadius:10,padding:9}}><Text style={{color:p.accent,fontSize:17}}>＋</Text></Pressable>:null}
+  <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress?'button':undefined} accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} style={{flex:1,flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></View><Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text></Pressable>
+
  </View>;
 }
-export function EntretienDomain({p,entries,favorites,onToggle,onEntry,onDelete}:{p:UiPalette;entries:EntretienEntry[];favorites:string[];onToggle:(id:string)=>void;onEntry:(task?:EntretienTask,edit?:EntretienEntry)=>void;onDelete:(id:string)=>void}){
+export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{p:UiPalette;entries:EntretienEntry[];onHistory:()=>void;onAchievements:()=>void;onCatalog:()=>void}){
  const summary=calculateEntretien(entries),progress=entretienProgress(summary.domainXp);
- const [category,setCategory]=useState<EntretienSkill>('nettoyage');
- const [search,setSearch]=useState('');
- const [historyAll,setHistoryAll]=useState(false),[group,setGroup]=useState<string|null>(null);
- const visible=ENTRETIEN_TASKS.filter(t=>t.skill===category&&(!group||entretienGroupFor(t)===group)&&t.name.toLowerCase().includes(search.toLowerCase()));
+ const shortcuts=[['Historique','▤',onHistory],['Succès','✦',onAchievements],['Activités','◆',onCatalog]] as const;
  return <View>
-  <View style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:18,padding:15,marginBottom:14}}>
-   <View style={{flexDirection:'row',alignItems:'center',gap:12}}><EntretienArt skill="domain" accent={p.accent} size={75}/>
-    <View style={{flex:1}}><Text style={{fontSize:22,fontWeight:'900',color:p.text}}>Entretien · Niv. {progress.level}</Text><Text style={{color:p.muted}}>{Math.round(summary.domainXp).toLocaleString('fr-FR')} XP</Text></View></View>
+  <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+    <EntretienArt skill="domain" accent={p.accent} size={52}/>
+    <View style={{flex:1}}>
+     <Text style={{color:p.text,fontSize:18,fontWeight:'900'}}>Niveau {progress.level}</Text>
+     <Text style={{color:p.muted,fontSize:12}}>{Math.round(summary.domainXp).toLocaleString('fr-FR')} XP cumulées</Text>
+    </View>
+   </View>
    <Bar xp={summary.domainXp} p={p}/>
   </View>
-  <Text style={{fontSize:19,color:p.text,fontWeight:'900',marginBottom:10}}>Compétences</Text>
-  <View style={{flexDirection:'row',gap:8,marginBottom:17}}>{ENTRETIEN_SKILLS.map(skill=><View key={skill} style={{flex:1,backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:14,padding:7,alignItems:'center'}}>
-   <EntretienArt skill={skill} size={67} accent={p.accent}/>
-   <Text style={{fontSize:12,color:p.text,fontWeight:'800'}}>{ENTRETIEN_LABELS[skill]}</Text>
-   <Text style={{fontSize:12,color:p.accent,fontWeight:'700'}}>Niv. {entretienProgress(summary.skills[skill]).level}</Text>
-   <View style={{width:'100%'}}><Bar xp={summary.skills[skill]} p={p}/></View>
-  </View>)}</View>
-  <Text style={{fontSize:19,color:p.text,fontWeight:'900'}}>Succès</Text>
-  <Text style={{color:p.muted,marginVertical:8}}>{summary.unlocks.length} / {ENTRETIEN_ACHIEVEMENTS.length} rangs débloqués</Text>
-  {ENTRETIEN_SKILLS.map(skill=>{const a=ENTRETIEN_ACHIEVEMENTS.find(a=>a.skill===skill&&!summary.unlocks.some(u=>u.id===a.id));return a?<Text key={skill} style={{color:p.text,marginBottom:5,fontSize:12}}>{ENTRETIEN_LABELS[skill]} · {a.title} · +{a.rewardXp} XP</Text>:null;})}
-  <Text style={{color:p.text,fontSize:16,fontWeight:'800',marginTop:12,marginBottom:6}}>Historique récent</Text>
-  {(historyAll?summary.entriesWithXp:summary.entriesWithXp.slice(-8)).slice().reverse().map(({entry,activityXp,achievementXp})=><View key={entry.id} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:7,borderBottomWidth:1,borderColor:p.line}}><Text style={{color:p.text,flex:1,fontSize:12}}>{entry.localDay} · {ENTRETIEN_TASKS.find(t=>t.id===entry.taskId)?.name}</Text><Text style={{color:p.accent,fontSize:12,fontWeight:'700'}}>+{activityXp+achievementXp} XP</Text><Pressable accessibilityLabel="Modifier l’activité" onPress={()=>{const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);if(task)onEntry(task,entry);}} style={{paddingHorizontal:9}}><Text style={{color:p.accent}}>✎</Text></Pressable><Pressable accessibilityLabel="Supprimer l’activité" onPress={()=>Alert.alert('Supprimer cette activité ?', 'Les XP et les succès seront recalculés.',[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>onDelete(entry.id)}])} style={{paddingHorizontal:9}}><Text style={{color:p.muted}}>✕</Text></Pressable></View>)}
-  {summary.entriesWithXp.length>8?<Pressable onPress={()=>setHistoryAll(v=>!v)} style={{paddingVertical:12}}><Text style={{color:p.accent,fontWeight:'700'}}>{historyAll?'Réduire l’historique':'Voir tout l’historique'}</Text></Pressable>:null}
-  <Text style={{fontSize:19,color:p.text,fontWeight:'900',marginTop:16,marginBottom:8}}>Activités</Text>
+  <View style={{flexDirection:'row',marginBottom:14}}>
+   {shortcuts.map(([label,icon,onPress])=><Pressable key={label} onPress={onPress} style={({pressed})=>({flex:1,backgroundColor:pressed?p.raised:p.card,borderColor:pressed?p.accent:p.line,borderWidth:1,borderRadius:14,marginHorizontal:3,paddingVertical:13,alignItems:'center',transform:[{scale:pressed?0.96:1}]})}>
+    <Text style={{color:p.accent,fontSize:26}}>{icon}</Text>
+    <Text style={{color:p.text,fontWeight:'800',fontSize:12,marginTop:4}}>{label}</Text>
+   </Pressable>)}
+  </View>
+  <Text style={{color:p.text,fontSize:19,fontWeight:'900',marginBottom:10}}>Compétences</Text>
+  <View style={{backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:16,padding:14}}>
+   {ENTRETIEN_SKILLS.map((skill,index)=><View key={skill} style={{marginBottom:index===ENTRETIEN_SKILLS.length-1?0:15}}>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+     <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{ENTRETIEN_LABELS[skill]}</Text>
+     <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>Niv. {entretienProgress(summary.skills[skill]).level}</Text>
+    </View>
+    <Bar xp={summary.skills[skill]} p={p}/>
+   </View>)}
+  </View>
+ </View>;
+}
+export function EntretienHistory({p,entries,onEntry,onDelete}:{p:UiPalette;entries:EntretienEntry[];onEntry:(task?:EntretienTask,edit?:EntretienEntry)=>void;onDelete:(id:string)=>void}){
+ const summary=calculateEntretien(entries);
+ return <View>
+  <Text style={{color:p.muted,marginBottom:13}}>{entries.length} activité(s) enregistrée(s) · modification et suppression depuis l’historique.</Text>
+  {summary.entriesWithXp.length===0?<Text style={{color:p.muted}}>Aucune activité enregistrée.</Text>:null}
+  {summary.entriesWithXp.slice().reverse().map(({entry,activityXp,achievementXp})=><View key={entry.id} style={{flexDirection:'row',alignItems:'center',paddingVertical:12,borderBottomWidth:1,borderColor:p.line,gap:6}}>
+   <View style={{flex:1}}>
+    <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{ENTRETIEN_TASKS.find(t=>t.id===entry.taskId)?.name??'Activité'}</Text>
+    <Text style={{color:p.muted,fontSize:11,marginTop:3}}>{entry.localDay} · +{activityXp+achievementXp} XP</Text>
+   </View>
+   <Pressable accessibilityLabel="Modifier l’activité" onPress={()=>{const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);if(task)onEntry(task,entry);}} style={{padding:10}}><Text style={{color:p.accent,fontSize:17}}>✎</Text></Pressable>
+   <Pressable accessibilityLabel="Supprimer l’activité" onPress={()=>Alert.alert('Supprimer cette activité ?','Les XP et les succès seront recalculés.',[{text:'Annuler',style:'cancel'},{text:'Supprimer',style:'destructive',onPress:()=>onDelete(entry.id)}])} style={{padding:10}}><Text style={{color:p.muted,fontSize:17}}>✕</Text></Pressable>
+  </View>)}
+ </View>;
+}
+export function EntretienCatalog({p,favorites,onToggle}:{p:UiPalette;favorites:string[];onToggle:(id:string)=>void}){
+ const [category,setCategory]=useState<EntretienSkill>('nettoyage');
+ const [search,setSearch]=useState(''),[group,setGroup]=useState<string|null>(null);
+ const visible=ENTRETIEN_TASKS.filter(t=>t.skill===category&&(!group||entretienGroupFor(t)===group)&&t.name.toLowerCase().includes(search.toLowerCase()));
+ return <View>
+  <Text style={{color:p.muted,marginBottom:12}}>{ENTRETIEN_TASKS.length} activités · utilise l’étoile pour les ajouter à tes favoris.</Text>
   <View style={{flexDirection:'row',gap:6,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(skill);setGroup(null);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:12,padding:5,backgroundColor:p.card}}>
    <EntretienArt skill={skill} size={48} accent={p.accent}/><Text style={{color:p.text,fontSize:11}}>{ENTRETIEN_LABELS[skill]}</Text>
   </Pressable>)}</View>
-  <View style={{flexDirection:"row",flexWrap:"wrap",gap:7,marginBottom:9}}>{ENTRETIEN_GROUPS[category].map(item=><Pressable key={item.name} onPress={()=>setGroup(group===item.name?null:item.name)} style={{padding:9,borderWidth:1,borderColor:group===item.name?p.accent:p.line,borderRadius:11,backgroundColor:p.card}}><Text style={{color:p.text,fontSize:12}}>{item.name}</Text></Pressable>)}</View>
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:7,marginBottom:9}}>{ENTRETIEN_GROUPS[category].map(item=><Pressable key={item.name} onPress={()=>setGroup(group===item.name?null:item.name)} style={{padding:9,borderWidth:1,borderColor:group===item.name?p.accent:p.line,borderRadius:11,backgroundColor:p.card}}><Text style={{color:p.text,fontSize:12}}>{item.name}</Text></Pressable>)}</View>
   <TextInput placeholder="Rechercher une activité…" placeholderTextColor={p.muted} value={search} onChangeText={setSearch} style={{backgroundColor:p.card,color:p.text,borderRadius:12,borderWidth:1,borderColor:p.line,padding:12,marginBottom:8}}/>
-  {visible.map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)} onPress={()=>onEntry(task)}/>)}
+  {visible.map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)}/>)}
+ </View>;
+}
+export function EntretienAchievements({p,entries}:{p:UiPalette;entries:EntretienEntry[]}){
+ const summary=calculateEntretien(entries),unlocked=new Set(summary.unlocks.map(u=>u.id));
+ return <View>
+  <Text style={{color:p.muted,marginBottom:14}}>{unlocked.size} / {ENTRETIEN_ACHIEVEMENTS.length} rangs débloqués · récompenses XP du domaine</Text>
+  {ENTRETIEN_SKILLS.map(skill=><View key={skill} style={{marginBottom:18}}>
+   <Text style={{color:p.text,fontSize:18,fontWeight:'900',marginBottom:8}}>{ENTRETIEN_LABELS[skill]}</Text>
+   {ENTRETIEN_ACHIEVEMENTS.filter(a=>a.skill===skill).map(a=><View key={a.id} style={{backgroundColor:p.card,borderColor:unlocked.has(a.id)?p.accent:p.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:7,opacity:unlocked.has(a.id)?1:.8}}>
+    <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:p.text,fontWeight:'800',flex:1}}>{unlocked.has(a.id)?'✓  ':''}{a.title}</Text><Text style={{color:p.accent,fontWeight:'800'}}>+{a.rewardXp} XP</Text></View>
+    <Text style={{color:p.muted,fontSize:12,marginTop:4}}>{a.description} · Objectif : {a.target}</Text>
+   </View>)}
+  </View>)}
  </View>;
 }
 export function EntretienEntryScreen({p,entries,favorites,onToggle,onCommit,initialTask,editing}:{p:UiPalette;entries:EntretienEntry[];favorites:string[];onToggle:(id:string)=>void;onCommit:(entry:EntretienEntry)=>void;initialTask?:EntretienTask|null;editing?:EntretienEntry|null}){
  const [category,setCategory]=useState<EntretienSkill|null>(null),[search,setSearch]=useState(''),[group,setGroup]=useState<string|null>(null);
  const [selected,setSelected]=useState<EntretienTask|null>(initialTask??null),[size,setSize]=useState<'small'|'medium'|'large'>(editing?.size??'small'),[minutes,setMinutes]=useState(String(editing?.minutes??30));
+ const choose=(task:EntretienTask)=>{setSelected(task);setSize(editing?.taskId===task.id&&editing.size?editing.size:'small');setMinutes(String(editing?.taskId===task.id&&editing.minutes?editing.minutes:30));};
  const favTasks=favorites.map(id=>ENTRETIEN_TASKS.find(t=>t.id===id)).filter((t):t is EntretienTask=>!!t);
  const submit=()=>{
   if(!selected)return;
@@ -96,20 +136,27 @@ export function EntretienEntryScreen({p,entries,favorites,onToggle,onCommit,init
  };
  return <View>
   <Text style={{color:p.text,fontSize:20,fontWeight:'900',marginBottom:7}}>Favoris</Text>
-  {favTasks.length?favTasks.map(task=><TaskRow key={task.id} task={task} p={p} favorite onStar={()=>onToggle(task.id)} onPress={()=>setSelected(task)}/>):<Text style={{color:p.muted,marginBottom:12}}>Ajoute des étoiles pour retrouver ici tes activités.</Text>}
+  {favTasks.length?favTasks.map(task=><TaskRow key={task.id} task={task} p={p} favorite onStar={()=>onToggle(task.id)} onPress={()=>choose(task)}/>):<Text style={{color:p.muted,marginBottom:12}}>Ajoute des étoiles pour retrouver ici tes activités.</Text>}
   <Text style={{color:p.text,fontSize:20,fontWeight:'900',marginTop:20,marginBottom:10}}>Autres activités</Text>
   <View style={{flexDirection:'row',gap:7,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(category===skill?null:skill);setGroup(null);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:13,padding:6,backgroundColor:p.card}}>
    <EntretienArt skill={skill} accent={p.accent} size={58}/><Text style={{color:p.text,fontSize:11,fontWeight:'700'}}>{ENTRETIEN_LABELS[skill]}</Text>
   </Pressable>)}</View>
   {category?<><View style={{flexDirection:"row",flexWrap:"wrap",gap:7,marginBottom:9}}>{ENTRETIEN_GROUPS[category].map(item=><Pressable key={item.name} onPress={()=>setGroup(group===item.name?null:item.name)} style={{padding:9,borderWidth:1,borderColor:group===item.name?p.accent:p.line,borderRadius:11,backgroundColor:p.card}}><Text style={{color:p.text,fontSize:12}}>{item.name}</Text></Pressable>)}</View><TextInput placeholder="Rechercher une activité…" placeholderTextColor={p.muted} value={search} onChangeText={setSearch} style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:12,padding:12}}/>
-   {ENTRETIEN_TASKS.filter(t=>t.skill===category&&(!group||entretienGroupFor(t)===group)&&t.name.toLowerCase().includes(search.toLowerCase())).map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)} onPress={()=>setSelected(task)}/>)}</>:null}
-  {selected?<View style={{backgroundColor:p.card,borderColor:p.accent,borderWidth:1,borderRadius:18,padding:15,marginTop:18,gap:12}}>
-   <Text style={{color:p.text,fontSize:19,fontWeight:'900'}}>{selected.name}</Text>
-   {selected.mode==='size'?<View style={{flexDirection:'row',gap:7}}>{(['small','medium','large'] as const).map((value,i)=><Pressable key={value} onPress={()=>setSize(value)} style={{flex:1,padding:12,borderRadius:12,borderWidth:1,borderColor:size===value?p.accent:p.line}}><Text style={{color:p.text,textAlign:'center'}}>{['Petite','Moyenne','Grande'][i]}</Text></Pressable>)}</View>:null}
-   {selected.mode==='minutes'?<TextInput keyboardType="numeric" value={minutes} onChangeText={setMinutes} placeholder="Durée en minutes (1 à 1440)" placeholderTextColor={p.muted} style={{color:p.text,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12}}/>:null}
-   <Pressable onPress={submit} style={{backgroundColor:p.accent,padding:15,borderRadius:13}}><Text style={{color:p.bg,fontWeight:'900',textAlign:'center'}}>{editing?'Enregistrer les modifications':'Valider l’activité'}</Text></Pressable>
-   <Pressable onPress={()=>setSelected(null)}><Text style={{color:p.muted,textAlign:'center'}}>Annuler</Text></Pressable>
-  </View>:null}
+   {ENTRETIEN_TASKS.filter(t=>t.skill===category&&(!group||entretienGroupFor(t)===group)&&t.name.toLowerCase().includes(search.toLowerCase())).map(task=><TaskRow key={task.id} task={task} p={p} favorite={favorites.includes(task.id)} onStar={()=>onToggle(task.id)} onPress={()=>choose(task)}/>)}</>:null}
+  <Modal visible={!!selected} transparent animationType="fade" onRequestClose={()=>setSelected(null)}>
+   <View style={{flex:1,backgroundColor:'#00000099',justifyContent:'center',padding:20}}>
+    <View style={{backgroundColor:p.card,borderColor:p.accent,borderWidth:1,borderRadius:18,padding:18,gap:14}}>
+     <Text style={{color:p.text,fontSize:19,fontWeight:'900'}}>{selected?.name}</Text>
+     {selected?.mode==='size'?<View style={{flexDirection:'row',gap:7}}>{(['small','medium','large'] as const).map((value,i)=><Pressable key={value} onPress={()=>setSize(value)} style={{flex:1,padding:12,borderRadius:12,borderWidth:1,borderColor:size===value?p.accent:p.line}}><Text style={{color:p.text,textAlign:'center'}}>{['Petite','Moyenne','Grande'][i]}</Text></Pressable>)}</View>:null}
+     {selected?.mode==='minutes'?<TextInput keyboardType="numeric" value={minutes} onChangeText={setMinutes} placeholder="Durée en minutes (1 à 1440)" placeholderTextColor={p.muted} style={{color:p.text,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12}}/>:null}
+     <Text style={{color:p.muted,fontSize:12}}>Confirmer {editing?'la modification':'l’enregistrement'} de cette activité ?</Text>
+     <View style={{flexDirection:'row',justifyContent:'flex-end',gap:12,alignItems:'center'}}>
+      <Pressable onPress={()=>setSelected(null)} style={{padding:10}}><Text style={{color:p.muted,fontWeight:'700'}}>Annuler</Text></Pressable>
+      <Pressable onPress={submit} style={{backgroundColor:p.accent,paddingHorizontal:17,paddingVertical:10,borderRadius:10}}><Text style={{color:p.bg,fontWeight:'800'}}>Confirmer</Text></Pressable>
+     </View>
+    </View>
+   </View>
+  </Modal>
   {entries.length?<Text style={{color:p.muted,marginTop:24}}>{entries.length} activités enregistrées</Text>:null}
  </View>;
 }
