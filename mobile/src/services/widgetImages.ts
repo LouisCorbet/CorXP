@@ -12,8 +12,8 @@ export async function prepareDomainWidgetImages():Promise<{accentIconUri:string;
   const directory=new Directory(widgetsDirectory);
   if(!directory.exists)directory.create({idempotent:true,intermediates:true});
   const assets=[
-    {module:require('../widgets/assets/domain-accent.png'),file:'musculation-domain-art-accent-v3.png'},
-    {module:require('../widgets/assets/domain-ink.png'),file:'musculation-domain-art-ink-v3.png'}
+    {module:require('../widgets/assets/domain-accent.png'),file:'musculation-domain-art-accent-v4.png'},
+    {module:require('../widgets/assets/domain-ink.png'),file:'musculation-domain-art-ink-v4.png'}
   ];
   const uris:string[]=[];
   for(const item of assets){
