@@ -81,6 +81,16 @@ export function entretienBaseXp(entry:EntretienEntry):number{
   return values[index];
  }
  if(task.mode==='minutes'){
+  // Compatibilité des anciennes saisies : ces activités étaient auparavant à taille ou XP fixes.
+  if(entry.minutes===undefined){
+   if((task.id==='maintenance-1'||task.id==='maintenance-2')&&entry.size){
+    const legacy=task.id==='maintenance-1'?[75,175,350]:[60,140,280];
+    const pos=({small:0,medium:1,large:2} as const)[entry.size];
+    if(pos===undefined)throw new RangeError('Taille historique invalide');
+    return legacy[pos];
+   }
+   if(task.id==='maintenance-6')return 125;
+  }
   if(typeof entry.minutes!=='number'||!Number.isFinite(entry.minutes)||entry.minutes<1||entry.minutes>1440)throw new RangeError('Durée entre 1 et 1440 minutes requise');
   return task.xp*entry.minutes!;
  }
