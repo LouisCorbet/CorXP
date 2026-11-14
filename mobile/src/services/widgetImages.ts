@@ -21,7 +21,9 @@ export async function prepareDomainWidgetImages():Promise<{accentIconUri:string;
     await asset.downloadAsync();
     if(!asset.localUri)throw new Error('Illustration CorXP introuvable : '+item.file);
     const target=new File(directory,item.file);
-    if(!target.exists)await new File(asset.localUri).copy(target);
+    // Toujours remplacer l'ancienne image partagée après une mise à jour de l'application.
+    if(target.exists)target.delete();
+    await new File(asset.localUri).copy(target);
     uris.push(target.uri);
   }
   return {accentIconUri:uris[0],inkIconUri:uris[1]};
