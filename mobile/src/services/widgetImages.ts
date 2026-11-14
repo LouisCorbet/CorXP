@@ -26,7 +26,7 @@ export async function prepareDomainWidgetImages():Promise<{accentIconUri:string;
     await new File(asset.localUri).copy(target);
     uris.push(target.uri);
   }
-  return {accentIconUri:uris[0],inkIconUri:uris[1],shadeIconUri:uris[2]};
+  return {accentIconUri:uris[0],inkIconUri:uris[1]};
 }
 
 /** Cristal générique partagé avec le widget de progression globale.
