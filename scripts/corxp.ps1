@@ -29,18 +29,13 @@ if ($choice -eq '1') {
     & (Join-Path $PSScriptRoot 'publish.ps1') -SshTarget $target -RemoteDir $dir -SshPort $port
     if (-not $?) { throw 'Publication echouee' }
 } elseif ($choice -eq '3') {
-    $version = Read-Host 'Version APK [0.1.0]'
-    if ([string]::IsNullOrWhiteSpace($version)) { $version = '0.1.0' }
-    $parsedVersion = $null
-    if (-not [version]::TryParse($version, [ref]$parsedVersion) -or $version.Split('.').Count -ne 3) {
-        throw 'Version attendue : x.y.z'
-    }
-    $codeInput = Read-Host 'VersionCode Android [1]'
-    if ([string]::IsNullOrWhiteSpace($codeInput)) { $codeInput = '1' }
-    $versionCode = 0
-    if (-not [int]::TryParse($codeInput, [ref]$versionCode) -or $versionCode -lt 1) {
-        throw 'VersionCode doit etre un entier positif'
-    }
+    # Version et versionCode déterminés par l'historique Git du dépôt.
+    $commitCount = (& git -C $root rev-list --count HEAD).Trim()
+    if ($LASTEXITCODE -ne 0 -or $commitCount -notmatch '^\\d+$') { throw 'Historique Git indisponible' }
+    $versionCode = [int]$commitCount
+    $tag = (& git -C $root describe --tags --abbrev=0 --match 'v[0-9]*' 2>$null)
+    $version = if ($tag -and $tag.Trim() -match '^v(\\d+\\.\\d+\\.\\d+)$') { $Matches[1] } else { "0.1.$versionCode" }
+    Write-Host "Version Git : $version (Android $versionCode)"
     & (Join-Path $PSScriptRoot 'build-release.ps1') -Version $version -VersionCode $versionCode
     if (-not $?) { throw 'Compilation release echouee' }
 } else {
