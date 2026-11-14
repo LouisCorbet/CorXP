@@ -14,13 +14,17 @@ import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
 import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
+import EntretienProgressWidget from './src/widgets/EntretienProgressWidget';
 import { globalProgressFromDomains } from './src/domain/globalProgress';
-import { prepareDomainWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
+import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
+import { EntretienArt, EntretienDomain, EntretienEntryScreen } from './src/components/EntretienScreens';
+import { calculateEntretien, entretienProgress, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
+import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
-type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog';
+type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
@@ -195,18 +199,22 @@ export default function App(){
   const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
   const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
+  const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
+  const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   // Always render with a valid palette, including when persisted theme data is stale.
   const p=PALETTES[profile.theme] ?? PALETTES.dark;
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
-  const globalProgress=globalProgressFromDomains([summary.domainXp]);
+  const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
+  const entretienWidgetProgress=entretienProgress(entretienSummary.domainXp);
+  const globalProgress=globalProgressFromDomains([summary.domainXp,entretienSummary.domainXp]);
   const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
   useEffect(()=>{
     try{
       ensureActivitySchema();
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
-      setEntries(listEntries());setReminder(loadReminder());setReady(true);
+      setEntries(listEntries());setReminder(loadReminder());ensureEntretienSchema();setEntretienEntries(listEntretienEntries());setEntretienFavorites(listEntretienFavorites());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
   useEffect(()=>{
@@ -226,12 +234,19 @@ export default function App(){
         console.warn('CorXP widget global',error);
         return {crystalIconUri:''};
       })
-    ]).then(([domainImages,globalImages])=>{
+    ]).then(([domainImages,entretienImages,globalImages])=>{
       if(!active)return;
       // Chaque widget conserve son propre snapshot et ses propres XP.
       ProgressWidget.updateSnapshot({
         level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
         requiredForNext:progress.requiredForNext,...palette,...domainImages
+      });
+      EntretienProgressWidget.updateSnapshot({
+        level:entretienWidgetProgress.level,totalXp:entretienSummary.domainXp,
+        earnedInLevel:entretienWidgetProgress.earnedInLevel,
+        requiredForNext:entretienWidgetProgress.requiredForNext,
+        cardColor:palette.cardColor,accentColor:palette.accentColor,
+        textColor:palette.textColor,mutedColor:palette.mutedColor,...entretienImages
       });
       GlobalProgressWidget.updateSnapshot({
         level:globalProgress.level,totalXp:globalProgress.totalXp,
@@ -240,7 +255,7 @@ export default function App(){
       });
     }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
-  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme]);
+  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme]);
   // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
   // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
   useEffect(()=>{
@@ -257,6 +272,10 @@ export default function App(){
     }catch(e){console.error('CorXP profile save',e);Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
   const go=(s:Screen)=>setScreen(s);
+  const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
+  const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
+  const openEntretienEntry=(task?:EntretienTask,editing?:EntretienEntry)=>{setEntretienSelected(task??null);setEntretienEditing(editing??null);go('entretien-entry');};
+  const saveEntretien=(entry:EntretienEntry)=>{try{if(entretienEditing)updateEntretienEntry(entry);else saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());go('entretien');}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
   const updateReminder=async(next:ReminderSettings)=>{
     await scheduleMotivation(next,progress.level);
     saveReminder(next);
@@ -333,10 +352,10 @@ export default function App(){
             {text:'Continuer',style:'cancel'},
             {text:'Annuler la saisie',style:'destructive',onPress:cancelEntry}
           ]);
-          else go(screen==='profile'||screen==='domain'?'home':'domain');
+          else go(screen==='profile'||screen==='domain'||screen==='entretien'?'home':screen==='entretien-entry'?'entretien':'domain');
         }}/>
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
-          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité'}[screen]}
+          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien'}[screen]}
         </Text>
         {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
       </View>:null}
@@ -353,6 +372,15 @@ export default function App(){
             <Text style={{color:p.accent,fontSize:25}}>›</Text>
           </View>
           <Progress xp={summary.domainXp} p={p}/>
+        </Pressable>
+        <Pressable onPress={()=>go('entretien')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:13,overflow:'hidden'})}>
+          <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
+            <EntretienArt skill="domain" size={92} accent={p.accent}/>
+            <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Entretien</Text>
+              <Text style={{color:p.accent,fontWeight:'800',fontSize:17}}>Niveau {entretienProgress(calculateEntretien(entretienEntries).domainXp).level}</Text>
+              <Text style={{color:p.muted,fontSize:12}}>{fmt(calculateEntretien(entretienEntries).domainXp)} XP cumulées</Text>
+            </View><Text style={{color:p.accent,fontSize:25}}>›</Text>
+          </View>
         </Pressable>
       </View>:null}
       {screen==='changelog'?<View>
@@ -413,6 +441,8 @@ export default function App(){
         {section('Notifications')}
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
       </View>:null}
+      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onEntry={openEntretienEntry} onDelete={removeEntretien}/>:null}
+      {screen==='entretien-entry'?<EntretienEntryScreen p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien} initialTask={entretienSelected} editing={entretienEditing}/>:null}
       {screen==='domain'?<View>
         <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
@@ -449,6 +479,7 @@ export default function App(){
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
+    {screen==='entretien'?<Pressable onPress={()=>openEntretienEntry()} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}

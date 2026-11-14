@@ -46,3 +46,25 @@ export async function prepareGlobalWidgetImage():Promise<{crystalIconUri:string}
   await new File(asset.localUri).copy(target);
   return {crystalIconUri:target.uri};
 }
+
+/** Illustration identique au dessin EntretienArt de l'application, en deux couches teintables. */
+export async function prepareEntretienWidgetImages():Promise<{accentIconUri:string;inkIconUri:string}> {
+ if(!widgetsDirectory)return {accentIconUri:'',inkIconUri:''};
+ const directory=new Directory(widgetsDirectory);
+ if(!directory.exists)directory.create({idempotent:true,intermediates:true});
+ const assets=[
+  {module:require('../widgets/assets/entretien-accent.png'),file:'corxp-entretien-accent-v1.png'},
+  {module:require('../widgets/assets/entretien-ink.png'),file:'corxp-entretien-ink-v1.png'}
+ ];
+ const uris:string[]=[];
+ for(const item of assets){
+  const asset=Asset.fromModule(item.module);
+  await asset.downloadAsync();
+  if(!asset.localUri)throw new Error('Illustration Entretien introuvable : '+item.file);
+  const target=new File(directory,item.file);
+  if(target.exists)target.delete();
+  await new File(asset.localUri).copy(target);
+  uris.push(target.uri);
+ }
+ return {accentIconUri:uris[0],inkIconUri:uris[1]};
+}
