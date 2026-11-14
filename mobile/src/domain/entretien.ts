@@ -76,7 +76,7 @@ export const ENTRETIEN_ACHIEVEMENTS:EntretienAchievement[]=[
  ...rankAchievements('reparation','MacGyver du dimanche','Réparations','maintenance','mastery',[1,3,6,12,24,40,60,90,130],'maintenance-1'),
  ...ENTRETIEN_SKILLS.flatMap(skill=>rankAchievements(`assidu-${skill}`,'Toujours sur le pont','Semaines actives consécutives',skill,'streak',ENTRETIEN_MILESTONES)),
  ...ENTRETIEN_SKILLS.flatMap(skill=>rankAchievements(`variete-${skill}`,'Couteau suisse','Activités différentes réalisées',skill,'variety',
-  skill==='nettoyage'?[2,4,6,9,12,16,20,25,30]:skill==='rangement'?[1,2,3,4,5,7,9,11,12]:[1,2,3,4,5,6,7,8,8,8]))
+  skill==='nettoyage'?[2,4,6,9,12,16,20,25,30]:skill==='rangement'?[1,2,3,4,5,7,9,11,12]:[1,2,3,4,5,6,7,8]))
 ];
 export type EntretienSummary={domainXp:number;skills:Record<EntretienSkill,number>;unlocks:{id:string;at:string;rewardXp:number}[];entriesWithXp:{entry:EntretienEntry;activityXp:number;achievementXp:number}[]};
 function weekIndex(day:string):number {
