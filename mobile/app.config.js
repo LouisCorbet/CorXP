@@ -72,6 +72,15 @@ module.exports = {
               }
             },
             {
+              name: 'EntretienProgressWidget',
+              displayName: 'CorXP — Entretien',
+              description: 'Niveau et XP du domaine Entretien',
+              android: {
+                targetCellWidth: 4,
+                targetCellHeight: 2
+              }
+            },
+            {
               name: 'GlobalProgressWidget',
               displayName: 'CorXP — Progression globale',
               description: 'Niveau global et expérience cumulée sur tous les domaines',
