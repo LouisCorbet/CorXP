@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line } from 'react-native-svg';
 import { Alert, Animated, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
 import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesome-app-icon';
 import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
@@ -19,7 +20,7 @@ import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './s
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
 
-type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard';
+type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
@@ -249,7 +250,11 @@ export default function App(){
     void setAppIcon(selected,{deferUntilBackground:true}).catch(e=>console.warn('CorXP icône',e));
   },[ready,profile.theme]);
   const updateProfile=(next:StoredProfile)=>{
-    try{saveProfile(next);setProfile(next);}catch(e){Alert.alert('Impossible d’enregistrer le profil',String(e));}
+    try{
+      ensureActivitySchema();
+      saveProfile(next);
+      setProfile(next);
+    }catch(e){console.error('CorXP profile save',e);Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
   const go=(s:Screen)=>setScreen(s);
   const updateReminder=async(next:ReminderSettings)=>{
@@ -333,7 +338,11 @@ export default function App(){
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
           {{profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité'}[screen]}
         </Text>
-        {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
+        {screen==='changelog'?<View>
+        <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
+        {(Constants.expoConfig?.extra?.changelog as string[]|undefined ?? ['Catalogue d’exercices enrichi, illustrations et navigation améliorées.']).map((entry,index)=><Card p={p} key={index}><Text style={{color:p.text}}>{entry}</Text></Card>)}
+      </View>:null}
+      {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
       </View>:null}
       {screen==='home'?<View>
         <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:undefined}/>
@@ -383,7 +392,7 @@ export default function App(){
           ] as const).map(([id,label])=><View key={id} style={{width:'50%'}}>
             <Pressable onPress={()=>updateProfile({...profile,theme:id})}
               style={({pressed})=>({margin:4,padding:6,borderRadius:14,borderWidth:2,borderColor:profile.theme===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card,alignItems:'center'})}>
-              <ThemeArt theme={id} size={142}/>
+              <ThemeArt theme={id} size={105}/>
               <Text style={{color:p.text,marginTop:5,fontWeight:'800'}}>{label}</Text>
             </Pressable>
           </View>)}
