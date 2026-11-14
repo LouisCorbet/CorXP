@@ -203,7 +203,7 @@ export default function App(){
   const p=PALETTES[profile.theme] ?? PALETTES.dark;
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
   const progress=progressFromTotalXp(summary.domainXp);
-  const globalProgress=globalProgressFromDomains([summary.domainXp]);
+  const globalProgress=globalProgressFromDomains([summary.domainXp,calculateEntretien(entretienEntries).domainXp]);
   const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
   useEffect(()=>{
     try{
