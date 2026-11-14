@@ -16,7 +16,7 @@ import ProgressWidget from './src/widgets/ProgressWidget';
 import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
 import EntretienProgressWidget from './src/widgets/EntretienProgressWidget';
 import { globalProgressFromDomains } from './src/domain/globalProgress';
-import { prepareDomainWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
+import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
@@ -234,7 +234,7 @@ export default function App(){
         console.warn('CorXP widget global',error);
         return {crystalIconUri:''};
       })
-    ]).then(([domainImages,globalImages])=>{
+    ]).then(([domainImages,entretienImages,globalImages])=>{
       if(!active)return;
       // Chaque widget conserve son propre snapshot et ses propres XP.
       ProgressWidget.updateSnapshot({
@@ -246,7 +246,7 @@ export default function App(){
         earnedInLevel:entretienWidgetProgress.earnedInLevel,
         requiredForNext:entretienWidgetProgress.requiredForNext,
         cardColor:palette.cardColor,accentColor:palette.accentColor,
-        textColor:palette.textColor,mutedColor:palette.mutedColor
+        textColor:palette.textColor,mutedColor:palette.mutedColor,...entretienImages
       });
       GlobalProgressWidget.updateSnapshot({
         level:globalProgress.level,totalXp:globalProgress.totalXp,
