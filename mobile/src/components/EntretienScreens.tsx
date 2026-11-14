@@ -72,6 +72,8 @@ export function EntretienDomain({p,entries,favorites,onToggle,onEntry}:{p:UiPale
   <Text style={{fontSize:19,color:p.text,fontWeight:'900'}}>Succès</Text>
   <Text style={{color:p.muted,marginVertical:8}}>{summary.unlocks.length} / {ENTRETIEN_ACHIEVEMENTS.length} rangs débloqués</Text>
   {ENTRETIEN_SKILLS.map(skill=>{const a=ENTRETIEN_ACHIEVEMENTS.find(a=>a.skill===skill&&!summary.unlocks.some(u=>u.id===a.id));return a?<Text key={skill} style={{color:p.text,marginBottom:5,fontSize:12}}>{ENTRETIEN_LABELS[skill]} · {a.title} · +{a.rewardXp} XP</Text>:null;})}
+  <Text style={{color:p.text,fontSize:16,fontWeight:'800',marginTop:12,marginBottom:6}}>Historique récent</Text>
+  {summary.entriesWithXp.slice(-8).reverse().map(({entry,activityXp,achievementXp})=><View key={entry.id} style={{flexDirection:'row',justifyContent:'space-between',paddingVertical:7,borderBottomWidth:1,borderColor:p.line}}><Text style={{color:p.text,flex:1,fontSize:12}}>{entry.localDay} · {ENTRETIEN_TASKS.find(t=>t.id===entry.taskId)?.name}</Text><Text style={{color:p.accent,fontSize:12,fontWeight:'700'}}>+{activityXp+achievementXp} XP</Text></View>)}
   <Text style={{fontSize:19,color:p.text,fontWeight:'900',marginTop:16,marginBottom:8}}>Activités</Text>
   <View style={{flexDirection:'row',gap:6,marginBottom:12}}>{ENTRETIEN_SKILLS.map(skill=><Pressable key={skill} onPress={()=>{setCategory(skill);setSearch('');}} style={{flex:1,alignItems:'center',borderWidth:1,borderColor:category===skill?p.accent:p.line,borderRadius:12,padding:5,backgroundColor:p.card}}>
    <EntretienArt skill={skill} size={48} accent={p.accent}/><Text style={{color:p.text,fontSize:11}}>{ENTRETIEN_LABELS[skill]}</Text>
