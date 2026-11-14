@@ -17,6 +17,9 @@ test('tailles et durées validées',()=>{
  assert.equal(entretienBaseXp(entry('a','maintenance-2','2026-01-01',{minutes:20})),60);
  assert.equal(entretienBaseXp(entry('a','maintenance-6','2026-01-01',{minutes:5})),15);
  assert.equal(entretienBaseXp(entry('a','maintenance-4','2026-01-01',{minutes:30})),120);
+ assert.equal(entretienBaseXp(entry('legacy','maintenance-1','2026-01-01',{size:'medium'})),175);
+ assert.equal(entretienBaseXp(entry('legacy2','maintenance-2','2026-01-01',{size:'large'})),280);
+ assert.equal(entretienBaseXp(entry('legacy3','maintenance-6','2026-01-01')),125);
  assert.throws(()=>entretienBaseXp(entry('a','maintenance-4','2026-01-01',{minutes:0})));
 });
 test('XP activité crédités une seule fois au domaine et à la compétence',()=>{
