@@ -230,6 +230,10 @@ export default function App(){
         console.warn('CorXP widget domaine',error);
         return {accentIconUri:'',inkIconUri:''};
       }),
+      prepareEntretienWidgetImages().catch(error=>{
+        console.warn('CorXP widget entretien',error);
+        return {accentIconUri:'',inkIconUri:''};
+      }),
       prepareGlobalWidgetImage().catch(error=>{
         console.warn('CorXP widget global',error);
         return {crystalIconUri:''};
