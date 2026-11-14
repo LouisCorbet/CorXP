@@ -20,8 +20,8 @@ import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './s
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
 import { EntretienArt, EntretienDomain, EntretienEntryScreen } from './src/components/EntretienScreens';
-import { calculateEntretien, entretienProgress, type EntretienEntry } from './src/domain/entretien';
-import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
+import { calculateEntretien, entretienProgress, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
+import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
@@ -199,6 +199,7 @@ export default function App(){
   const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
   const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
+  const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   // Always render with a valid palette, including when persisted theme data is stale.
   const p=PALETTES[profile.theme] ?? PALETTES.dark;
   const summary=useMemo(()=>calculateSummary(entries),[entries]);
@@ -263,7 +264,8 @@ export default function App(){
   const go=(s:Screen)=>setScreen(s);
   const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
   const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
-  const saveEntretien=(entry:EntretienEntry)=>{try{saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());go('entretien');}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
+  const openEntretienEntry=(task?:EntretienTask,editing?:EntretienEntry)=>{setEntretienSelected(task??null);setEntretienEditing(editing??null);go('entretien-entry');};
+  const saveEntretien=(entry:EntretienEntry)=>{try{if(entretienEditing)updateEntretienEntry(entry);else saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());go('entretien');}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
   const updateReminder=async(next:ReminderSettings)=>{
     await scheduleMotivation(next,progress.level);
     saveReminder(next);
@@ -429,8 +431,8 @@ export default function App(){
         {section('Notifications')}
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
       </View>:null}
-      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onEntry={()=>go('entretien-entry')} onDelete={removeEntretien}/>:null}
-      {screen==='entretien-entry'?<EntretienEntryScreen p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien}/>:null}
+      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onEntry={openEntretienEntry} onDelete={removeEntretien}/>:null}
+      {screen==='entretien-entry'?<EntretienEntryScreen p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien} initialTask={entretienSelected} editing={entretienEditing}/>:null}
       {screen==='domain'?<View>
         <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
@@ -467,7 +469,7 @@ export default function App(){
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
-    {screen==='entretien'?<Pressable onPress={()=>go('entretien-entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
+    {screen==='entretien'?<Pressable onPress={()=>openEntretienEntry()} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}
