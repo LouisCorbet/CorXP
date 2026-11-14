@@ -40,7 +40,7 @@ const dateNow=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getM
 export function EntretienProgressBar({xp,p}:{xp:number;p:UiPalette}){
  const progress=entretienProgress(xp);
  return <View style={{marginTop:5}}>
-  <View style={{height:9,borderRadius:6,backgroundColor:p.line,overflow:'hidden'}}><View style={{height:'100%',width:`${100*progress.earnedInLevel/progress.requiredForNext}%`,backgroundColor:p.accent}}/></View>
+  <View style={{height:9,borderRadius:6,backgroundColor:p.accent+'30',overflow:'hidden'}}><View style={{height:'100%',width:`${100*progress.earnedInLevel/progress.requiredForNext}%`,backgroundColor:p.accent}}/></View>
   <Text style={{fontSize:11,color:p.muted,marginTop:4}}>{Math.round(progress.earnedInLevel)} / {progress.requiredForNext} XP</Text>
  </View>;
 }
@@ -115,7 +115,7 @@ function SubcategoryArt({name,accent}:{name:string;accent:string}){
 }
 function GroupChoices({p,skill,value,onChange}:{p:UiPalette;skill:EntretienSkill;value:string|null;onChange:(next:string|null)=>void}){
  return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:9,marginBottom:13}}>
-  {ENTRETIEN_GROUPS[skill].map(item=><Pressable key={item.name} onPress={()=>onChange(value===item.name?null:item.name)} style={{width:'48.5%',minHeight:100,alignItems:'center',justifyContent:'center',gap:4,padding:8,borderWidth:1,borderColor:value===item.name?p.accent:p.line,borderRadius:13,backgroundColor:p.card}}>
+  {ENTRETIEN_GROUPS[skill].map((item,index)=><Pressable key={item.name} onPress={()=>onChange(value===item.name?null:item.name)} style={{width:ENTRETIEN_GROUPS[skill].length%2===1&&index===ENTRETIEN_GROUPS[skill].length-1?'100%':'48.5%',minHeight:100,alignItems:'center',justifyContent:'center',gap:4,padding:8,borderWidth:1,borderColor:value===item.name?p.accent:p.line,borderRadius:13,backgroundColor:p.card}}>
    <SubcategoryArt name={item.name} accent={p.accent}/>
    <Text style={{color:p.text,fontSize:12,fontWeight:value===item.name?'900':'700',textAlign:'center'}}>{item.name}</Text>
   </Pressable>)}
