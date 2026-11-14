@@ -22,7 +22,7 @@ export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='
   const cardioRun=/course|tapis|marche|stair|hiit|corde/.test(id);
   const cardioSwim=/natation/.test(id);
   const cardioRow=/rameur/.test(id);
-  const bench=/^dc-|fly-|pec-deck|pompes/.test(id);
+  const bench=/^dc-|fly-|pec-deck|pompes|ecartes-poulie|developpe-poulie/.test(id);
   const pull=/traction|tirage-vertical|pullover/.test(id);
   const row=/rowing|tirage-horizontal|face-pull/.test(id);
   const curls=/curl|flexion-poignets|extension-poignets/.test(id);
@@ -32,7 +32,7 @@ export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='
   const plank=/gainage|bird-dog/.test(id);
   const abs=/crunch|releves-jambes|russian-twist|woodchopper/.test(id);
   const bars=/barre/.test(id);
-  const machine=/machine|poulie|presse|pec-deck/.test(id);
+  const machine=/machine|poulie|presse|pec-deck|convergente/.test(id);
   const person=(x:number,y:number)=><G>
     <Circle cx={x} cy={y} r="7" fill={accent}/>
     <Path d={`M${x} ${y+8} V${y+32}`} stroke={ink} strokeWidth="6" strokeLinecap="round"/>
@@ -103,18 +103,35 @@ function EllipseFace({skin}:{skin:string}){
 }
 
 export function ThemeArt({theme,size=100}:{theme:string;size?:number}){
-  const accent=theme==='earth'?'#B45E43':theme==='ocean'?'#43C8E7':theme==='forest'?'#A7DA78':theme==='ember'?'#FFA566':theme==='neon'?'#E45BFF':'#B6A4FF';
+  const accent=theme==='earth'?'#B45E43':theme==='ocean'?'#49D6C5':theme==='forest'?'#E8BD77':theme==='ember'?'#E6BC7A':theme==='neon'?'#65E0DA':'#B6A4FF';
   const bg=theme==='earth'?'#F3EBDD':theme==='ocean'?'#091B30':theme==='forest'?'#10271D':theme==='ember'?'#251517':theme==='neon'?'#0A0A18':'#101322';
   return <Svg width={size} height={size*.62} viewBox="0 0 160 100">
     <Rect x="1" y="1" width="158" height="98" rx="12" fill={bg} stroke={accent} strokeWidth="2"/>
     {theme==='ocean'?<G><Path d="M0 60 Q25 38 50 60 T100 60 T160 60 M0 79 Q25 57 50 79 T100 79 T160 79" stroke={accent} strokeWidth="4" fill="none"/><Circle cx="120" cy="28" r="17" fill={accent} opacity={0.5}/></G>:
-      theme==='forest'?<G>{[25,65,110,140].map((x,i)=><G key={x}><Path d={`M${x} 85 V${40+i*4}`} stroke="#7E9D60" strokeWidth="5"/><Path d={`M${x} 13 L${x-20} 61 H${x+20}Z`} fill={accent} opacity={0.7}/></G>)}</G>:
+      theme==='forest'?<G>{[25,65,110,140].map((x,i)=><G key={x}><Path d={`M${x} 85 V${40+i*4}`} stroke="#7E9D60" strokeWidth="5"/><Path d={`M${x} 13 L${x-20} 61 H${x+20}Z`} fill={i%2===0?"#5D947D":"#B3C97E"} opacity={0.85}/></G>)}</G>:
       theme==='ember'?<G>{[20,50,80,115].map((x,i)=><Path key={x} d={`M${x} 86 Q${x-19} 58 ${x+3} 38 Q${x+12} 60 ${x+12} 25 Q${x+35} 63 ${x+12} 85Z`} fill={i%2?accent:'#D9563F'} opacity={0.75}/>)}</G>:
       theme==='neon'?<G><Path d="M5 80 H155 M19 82 L50 20 L85 81 L115 18 L151 81" stroke={accent} strokeWidth="4" fill="none"/><Circle cx="129" cy="26" r="15" stroke="#4DE8E9" strokeWidth="3" fill="none"/></G>:
       theme==='earth'?<G><Path d="M4 76 Q44 11 80 43 T156 25 M10 91 Q62 44 104 89" fill="none" stroke={accent} strokeWidth="5"/><Path d="M63 58 Q40 27 29 44 Q34 66 63 58 M100 57 Q131 33 141 52 Q121 73 100 57" fill="#729A7C"/></G>:
       <G><Path d="M15 80 L40 21 L67 80 L96 21 L144 80" stroke={accent} strokeWidth="5" fill="none"/><Path d="M80 13 L87 40 L114 46 L87 53 L80 78 L73 53 L46 46 L73 40Z" fill={accent} opacity={0.85}/></G>}
     <Rect x="16" y="83" width="128" height="5" rx="2" fill={accent} opacity={0.4}/>
     <Rect x="16" y="83" width="70" height="5" rx="2" fill={accent}/>
+  </Svg>;
+}
+/** Miniatures de sous-catégories : silhouette anatomique stylisée et muscle mis en évidence. */
+export function MuscleArt({muscle,size=40,accent='#B6A4FF',ink='#FFFFFF'}:{muscle:string;size?:number;accent?:string;ink?:string}){
+  const upper=['pectoraux','epaules','dorsaux','trapezes','biceps','triceps','avant_bras'].includes(muscle);
+  const lower=['quadriceps','ischio_jambiers','fessiers','adducteurs','mollets'].includes(muscle);
+  const isCardio=muscle==='cardio';
+  return <Svg width={size} height={size} viewBox="0 0 100 100">
+    <Circle cx="50" cy="50" r="47" fill={accent} opacity={0.12}/>
+    {isCardio?<G><Path d="M12 54 H30 L41 33 L52 73 L63 24 L74 54 H88" stroke={accent} strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" fill="none"/><Circle cx="50" cy="50" r="43" stroke={ink} strokeWidth="2" opacity={0.35} fill="none"/></G>:<G>
+      <Circle cx="50" cy="15" r="8" fill={ink} opacity={0.8}/>
+      <Path d="M38 26 Q50 22 62 26 L68 53 L58 62 L57 89 H45 L42 62 L32 53Z" fill={ink} opacity={0.45}/>
+      <Path d="M38 29 L21 49 M62 29 L79 49" stroke={ink} strokeWidth="9" strokeLinecap="round" opacity={0.45}/>
+      {upper?<Path d={muscle==='pectoraux'?'M37 29 Q50 26 63 29 L59 43 L50 47 L41 43Z':muscle==='epaules'?'M29 30 Q35 20 41 29 L37 42 L28 39Z M59 29 Q65 20 71 30 L72 39 L63 42Z':muscle==='dorsaux'?'M36 34 L50 42 L64 34 L61 57 L50 61 L39 57Z':muscle==='trapezes'?'M37 23 L50 30 L63 23 L60 37 L40 37Z':muscle==='biceps'?'M26 34 L35 39 L30 51 L22 47Z M65 39 L74 34 L78 47 L70 51Z':muscle==='triceps'?'M35 39 L28 52 L20 49 L26 36Z M65 39 L72 52 L80 49 L74 36Z':'M19 49 L29 52 L26 63 L15 58Z M71 52 L81 49 L85 58 L74 63Z'} fill={accent}/>:null}
+      {lower?<Path d={muscle==='fessiers'?'M39 50 Q50 45 61 50 L61 64 L50 69 L39 64Z':muscle==='mollets'?'M43 73 L48 73 L47 90 L41 90Z M54 73 L60 73 L60 90 L54 90Z':muscle==='adducteurs'?'M46 62 L50 63 L49 82 L45 82Z M51 63 L55 62 L57 82 L53 82Z':muscle==='ischio_jambiers'?'M40 62 L47 65 L47 82 L43 82Z M53 65 L60 62 L57 82 L53 82Z':'M39 61 L48 64 L47 79 L42 79Z M52 64 L61 61 L58 79 L53 79Z'} fill={accent}/>:null}
+      {!upper&&!lower?<Path d={muscle==='abdominaux'?'M42 35 H58 V57 H42Z':muscle==='obliques'?'M37 36 L43 39 L42 58 L35 54Z M57 39 L63 36 L65 54 L58 58Z':'M41 36 H59 V58 H41Z'} fill={accent}/>:null}
+    </G>}
   </Svg>;
 }
 /** Icônes vectorielles dédiées aux 4 familles d'exercices. */
