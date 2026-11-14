@@ -137,14 +137,25 @@ export function EntretienCatalog({p,favorites,onToggle}:{p:UiPalette;favorites:s
 }
 export function EntretienAchievements({p,entries}:{p:UiPalette;entries:EntretienEntry[]}){
  const summary=calculateEntretien(entries),unlocked=new Set(summary.unlocks.map(u=>u.id));
+ const tierNames=['bronze','emeraude','saphir','rubis','diamant','diamant','diamant','diamant','diamant'] as const;
  return <View>
   <Text style={{color:p.muted,marginBottom:14}}>{unlocked.size} / {ENTRETIEN_ACHIEVEMENTS.length} rangs débloqués · récompenses XP du domaine</Text>
   {ENTRETIEN_SKILLS.map(skill=><View key={skill} style={{marginBottom:18}}>
    <Text style={{color:p.text,fontSize:18,fontWeight:'900',marginBottom:8}}>{ENTRETIEN_LABELS[skill]}</Text>
-   {ENTRETIEN_ACHIEVEMENTS.filter(a=>a.skill===skill).map(a=><View key={a.id} style={{backgroundColor:p.card,borderColor:unlocked.has(a.id)?p.accent:p.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:7,opacity:unlocked.has(a.id)?1:.8}}>
-    <View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text style={{color:p.text,fontWeight:'800',flex:1}}>{unlocked.has(a.id)?'✓  ':''}{a.title}</Text><Text style={{color:p.accent,fontWeight:'800'}}>+{a.rewardXp} XP</Text></View>
-    <Text style={{color:p.muted,fontSize:12,marginTop:4}}>{a.description} · Objectif : {a.target}</Text>
-   </View>)}
+   {ENTRETIEN_ACHIEVEMENTS.filter(a=>a.skill===skill).map(a=>{
+    const progress=entretienAchievementValue(entries,a),won=unlocked.has(a.id);
+    return <View key={a.id} style={{backgroundColor:p.card,borderColor:won?p.accent:p.line,borderWidth:1,borderRadius:12,padding:12,marginBottom:7,opacity:won?1:.85}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+      <AchievementArt tier={tierNames[a.rank]} locked={!won} size={65}/>
+      <View style={{flex:1}}>
+       <Text style={{color:p.text,fontWeight:'800'}}>{a.title} {won?'✓':''}</Text>
+       <Text style={{color:p.muted,fontSize:12,marginTop:4}}>{a.description.replace(/\s*:\s*\d+$/,'')}</Text>
+       <Text style={{color:p.accent,fontWeight:'800',marginTop:5}}>{progress.toLocaleString('fr-FR')} / {a.target.toLocaleString('fr-FR')} · +{a.rewardXp.toLocaleString('fr-FR')} XP</Text>
+       <View style={{height:5,backgroundColor:p.line,borderRadius:5,marginTop:7,overflow:'hidden'}}><View style={{height:'100%',width:`${Math.min(100,100*progress/a.target)}%`,backgroundColor:p.accent}}/></View>
+      </View>
+     </View>
+    </View>;
+   })}
   </View>)}
  </View>;
 }
