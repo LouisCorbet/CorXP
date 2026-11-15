@@ -21,7 +21,7 @@ import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './s
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
 import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
-import { calculateEntretien, entretienProgress, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
+import { calculateEntretien, entretienProgress, ENTRETIEN_ACHIEVEMENTS, ENTRETIEN_LABELS, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
@@ -291,7 +291,26 @@ export default function App(){
   const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
   const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
   const openEntretienEntry=(task?:EntretienTask,editing?:EntretienEntry)=>{setEntretienSelected(task??null);setEntretienEditing(editing??null);go('entretien-entry');};
-  const saveEntretien=(entry:EntretienEntry)=>{try{if(entretienEditing)updateEntretienEntry(entry);else saveEntretienEntry(entry);setEntretienEntries(listEntretienEntries());if(entretienEditing){setEntretienEditing(null);go('entretien-history');}}catch(e){Alert.alert('Enregistrement impossible',String(e));}};
+  const saveEntretien=(entry:EntretienEntry)=>{
+    try{
+      const before=calculateEntretien(entretienEntries);
+      const nextEntries=entretienEditing
+        ?entretienEntries.map(previous=>previous.id===entry.id?entry:previous)
+        :[...entretienEntries,entry];
+      const after=calculateEntretien(nextEntries);
+      if(entretienEditing)updateEntretienEntry(entry);
+      else saveEntretienEntry(entry);
+      setEntretienEntries(listEntretienEntries());
+      const unlockedBefore=new Set(before.unlocks.map(u=>u.id));
+      const newCelebrations=after.unlocks.filter(u=>!unlockedBefore.has(u.id)).flatMap(unlock=>{
+        const achievement=ENTRETIEN_ACHIEVEMENTS.find(a=>a.id===unlock.id);
+        return achievement?[{key:`entretien-achievement-${unlock.id}`,title:'Succès débloqué !',
+          details:[achievement.title,ENTRETIEN_LABELS[achievement.skill],achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]}]:[];
+      });
+      if(newCelebrations.length)setCelebrations(queue=>[...queue,...newCelebrations]);
+      if(entretienEditing){setEntretienEditing(null);go('entretien-history');}
+    }catch(e){Alert.alert('Enregistrement impossible',String(e));}
+  };
   const updateReminder=async(next:ReminderSettings)=>{
     await scheduleMotivation(next,progress.level);
     saveReminder(next);
