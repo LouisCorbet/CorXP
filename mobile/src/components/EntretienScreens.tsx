@@ -45,14 +45,23 @@ export function EntretienProgressBar({xp,p}:{xp:number;p:UiPalette}){
  </View>;
 }
 function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalette;favorite:boolean;onStar:()=>void;onPress?:()=>void}){
- return <View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:p.line,paddingVertical:9,gap:8}}>
-  <Pressable accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'} onPress={onStar} style={{padding:6}}><Text style={{color:favorite?'#E8B34B':p.muted,fontSize:23}}>{favorite?'★':'☆'}</Text></Pressable>
-  <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress?'button':undefined} accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} style={({pressed})=>({flex:1,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:10,paddingVertical:9,borderRadius:11,
-   backgroundColor:onPress&&pressed?p.raised:'transparent',
-   borderWidth:onPress&&pressed?1:0,borderColor:p.accent,
-   opacity:onPress&&pressed?0.85:1,transform:[{scale:onPress&&pressed?0.985:1}]})}><View style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></View><Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text></Pressable>
-
- </View>;
+ const group=entretienGroupFor(task);
+ return <Pressable accessibilityRole={onPress?'button':undefined}
+  accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} onPress={onPress}
+  style={({pressed})=>({backgroundColor:pressed&&onPress?p.raised:p.card,borderRadius:14,
+   borderColor:pressed&&onPress?p.accent:p.line,borderWidth:1,padding:9,marginBottom:7,
+   flexDirection:'row',alignItems:'center',gap:10,transform:[{scale:pressed&&onPress?0.985:1}]})}>
+  <SubcategoryArt name={group} accent={p.accent} size={58}/>
+  <View style={{flex:1}}>
+   <Text style={{color:p.text,fontWeight:'700',fontSize:15}}>{task.name}</Text>
+   <Text style={{color:p.muted,fontSize:12}}>{ENTRETIEN_LABELS[task.skill]} · {task.mode==='fixed'?`+${Math.round(task.xp*2.3)} XP`:'XP variables'}</Text>
+  </View>
+  <Pressable accessibilityRole="button" accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'}
+   onPress={event=>{event.stopPropagation();onStar();}}
+   style={({pressed})=>({paddingHorizontal:9,paddingVertical:12,opacity:pressed?0.5:1})}>
+   <Text style={{color:p.accent,fontSize:25}}>{favorite?'★':'☆'}</Text>
+  </Pressable>
+ </Pressable>;
 }
 export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{p:UiPalette;entries:EntretienEntry[];onHistory:()=>void;onAchievements:()=>void;onCatalog:()=>void}){
  const summary=calculateEntretien(entries),progress=entretienProgress(summary.domainXp);
@@ -102,9 +111,9 @@ export function EntretienHistory({p,entries,onEntry,onDelete}:{p:UiPalette;entri
  </View>;
 }
 /** Icônes de sous-catégories illustrant leur sujet, indépendamment du thème. */
-function SubcategoryArt({name,accent}:{name:string;accent:string}){
+function SubcategoryArt({name,accent,size=54}:{name:string;accent:string;size?:number}){
  const line={stroke:accent,strokeWidth:5,strokeLinecap:'round' as const,strokeLinejoin:'round' as const,fill:'none' as const};
- return <Svg width={54} height={54} viewBox="0 0 100 100">
+ return <Svg width={size} height={size} viewBox="0 0 100 100">
   <Circle cx="50" cy="50" r="45" fill={accent} opacity={0.12}/>
   {name==='Sols et surfaces'?<><Path d="M24 70 L76 70 M30 31 L42 67 M25 26 L34 22 L52 64" {...line}/><Rect x="22" y="69" width="56" height="8" rx="3" fill={accent}/></>:
   name==='Cuisine et sanitaires'||name==='Cuisine'?<><Rect x="22" y="42" width="56" height="34" rx="5" {...line}/><Path d="M20 37 H80 M33 26 V38 M45 26 V38 M66 25 V38" {...line}/><Circle cx="50" cy="58" r="8" {...line}/></>:
