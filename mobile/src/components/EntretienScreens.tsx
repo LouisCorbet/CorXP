@@ -47,7 +47,10 @@ export function EntretienProgressBar({xp,p}:{xp:number;p:UiPalette}){
 function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalette;favorite:boolean;onStar:()=>void;onPress?:()=>void}){
  return <View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:p.line,paddingVertical:9,gap:8}}>
   <Pressable accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'} onPress={onStar} style={{padding:6}}><Text style={{color:favorite?'#E8B34B':p.muted,fontSize:23}}>{favorite?'★':'☆'}</Text></Pressable>
-  <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress?'button':undefined} accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} style={{flex:1,flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></View><Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text></Pressable>
+  <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress?'button':undefined} accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} style={({pressed})=>({flex:1,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:10,paddingVertical:9,borderRadius:11,
+   backgroundColor:onPress&&pressed?p.raised:'transparent',
+   borderWidth:onPress&&pressed?1:0,borderColor:p.accent,
+   opacity:onPress&&pressed?0.85:1,transform:[{scale:onPress&&pressed?0.985:1}]})}><View style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></View><Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text></Pressable>
 
  </View>;
 }
@@ -114,11 +117,22 @@ function SubcategoryArt({name,accent}:{name:string;accent:string}){
  </Svg>;
 }
 function GroupChoices({p,skill,value,onChange}:{p:UiPalette;skill:EntretienSkill;value:string|null;onChange:(next:string|null)=>void}){
- return <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:9,marginBottom:13}}>
-  {ENTRETIEN_GROUPS[skill].map((item,index)=><Pressable key={item.name} onPress={()=>onChange(value===item.name?null:item.name)} style={{width:ENTRETIEN_GROUPS[skill].length%2===1&&index===ENTRETIEN_GROUPS[skill].length-1?'100%':'48.5%',minHeight:100,alignItems:'center',justifyContent:'center',gap:4,padding:8,borderWidth:1,borderColor:value===item.name?p.accent:p.line,borderRadius:13,backgroundColor:p.card}}>
-   <SubcategoryArt name={item.name} accent={p.accent}/>
-   <Text style={{color:p.text,fontSize:12,fontWeight:value===item.name?'900':'700',textAlign:'center'}}>{item.name}</Text>
-  </Pressable>)}
+ const groups=ENTRETIEN_GROUPS[skill];
+ // Chaque rangée occupe toute la largeur : 5 groupes = 3 + 2 ; 4 = 2 + 2.
+ const rows=groups.length===5?[groups.slice(0,3),groups.slice(3)]:groups.length<=4
+  ?Array.from({length:Math.ceil(groups.length/2)},(_,index)=>groups.slice(index*2,index*2+2))
+  :Array.from({length:Math.ceil(groups.length/3)},(_,index)=>groups.slice(index*3,index*3+3));
+ return <View style={{gap:9,marginBottom:13}}>
+  {rows.map((row,index)=><View key={index} style={{flexDirection:'row',gap:9}}>
+   {row.map(item=><Pressable key={item.name} accessibilityRole="button" accessibilityState={{selected:value===item.name}} onPress={()=>onChange(value===item.name?null:item.name)}
+    style={({pressed})=>({flex:1,minWidth:0,minHeight:102,alignItems:'center',justifyContent:'center',gap:5,padding:8,borderWidth:1,
+     borderColor:value===item.name||pressed?p.accent:p.line,borderRadius:13,
+     backgroundColor:pressed||value===item.name?p.raised:p.card,opacity:pressed?0.85:1,
+     transform:[{scale:pressed?0.97:1}]})}>
+    <SubcategoryArt name={item.name} accent={p.accent}/>
+    <Text style={{color:p.text,fontSize:12,fontWeight:value===item.name?'900':'700',textAlign:'center'}}>{item.name}</Text>
+   </Pressable>)}
+  </View>)}
  </View>;
 }
 export function EntretienCatalog({p,favorites,onToggle}:{p:UiPalette;favorites:string[];onToggle:(id:string)=>void}){
