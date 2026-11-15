@@ -21,7 +21,7 @@ import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './s
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
 import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
-import { calculateEntretien, entretienProgress, ENTRETIEN_ACHIEVEMENTS, ENTRETIEN_LABELS, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
+import { calculateEntretien, entretienProgress, ENTRETIEN_SKILLS, ENTRETIEN_ACHIEVEMENTS, ENTRETIEN_LABELS, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
@@ -301,12 +301,28 @@ export default function App(){
       if(entretienEditing)updateEntretienEntry(entry);
       else saveEntretienEntry(entry);
       setEntretienEntries(listEntretienEntries());
+      // Même file de célébrations que Musculation : une popup par niveau et par succès.
+      const newCelebrations:{key:string;title:string;details:string[]}[]=[];
+      const previousDomainLevel=entretienProgress(before.domainXp).level;
+      const nextDomainLevel=entretienProgress(after.domainXp).level;
+      for(let level=previousDomainLevel+1;level<=nextDomainLevel;level++){
+        newCelebrations.push({key:`entretien-domain-${level}`,title:'Niveau Entretien atteint !',
+          details:[`Niveau ${level}`,`XP cumulées : ${fmt(after.domainXp)}`]});
+      }
+      for(const skill of ENTRETIEN_SKILLS){
+        const previousLevel=entretienProgress(before.skills[skill]).level;
+        const nextLevel=entretienProgress(after.skills[skill]).level;
+        for(let level=previousLevel+1;level<=nextLevel;level++){
+          newCelebrations.push({key:`entretien-skill-${skill}-${level}`,title:'Compétence améliorée !',
+            details:[`${ENTRETIEN_LABELS[skill]} · niveau ${level}`]});
+        }
+      }
       const unlockedBefore=new Set(before.unlocks.map(u=>u.id));
-      const newCelebrations=after.unlocks.filter(u=>!unlockedBefore.has(u.id)).flatMap(unlock=>{
+      for(const unlock of after.unlocks.filter(u=>!unlockedBefore.has(u.id))){
         const achievement=ENTRETIEN_ACHIEVEMENTS.find(a=>a.id===unlock.id);
-        return achievement?[{key:`entretien-achievement-${unlock.id}`,title:'Succès débloqué !',
-          details:[achievement.title,ENTRETIEN_LABELS[achievement.skill],achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]}]:[];
-      });
+        if(achievement)newCelebrations.push({key:`entretien-achievement-${unlock.id}`,title:'Succès débloqué !',
+          details:[achievement.title,ENTRETIEN_LABELS[achievement.skill],achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]});
+      }
       if(newCelebrations.length)setCelebrations(queue=>[...queue,...newCelebrations]);
       if(entretienEditing){setEntretienEditing(null);go('entretien-history');}
     }catch(e){Alert.alert('Enregistrement impossible',String(e));}
