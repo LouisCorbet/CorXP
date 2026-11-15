@@ -44,12 +44,25 @@ export function EntretienProgressBar({xp,p}:{xp:number;p:UiPalette}){
   <Text style={{fontSize:11,color:p.muted,marginTop:4}}>{Math.round(progress.earnedInLevel)} / {progress.requiredForNext} XP</Text>
  </View>;
 }
+/** Même structure visuelle que les tuiles d'ExercisePicker (Musculation). */
 function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalette;favorite:boolean;onStar:()=>void;onPress?:()=>void}){
- return <View style={{flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderColor:p.line,paddingVertical:9,gap:8}}>
-  <Pressable accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'} onPress={onStar} style={{padding:6}}><Text style={{color:favorite?'#E8B34B':p.muted,fontSize:23}}>{favorite?'★':'☆'}</Text></Pressable>
-  <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress?'button':undefined} accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} style={{flex:1,flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1}}><Text style={{color:p.text,fontSize:13,fontWeight:'600'}}>{task.name}</Text><Text style={{color:p.muted,fontSize:10}}>{ENTRETIEN_LABELS[task.skill]}</Text></View><Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>{task.mode==='fixed'?`+${Math.round(task.xp*2.3)}`:'Variable'}</Text></Pressable>
-
- </View>;
+ const group=entretienGroupFor(task);
+ return <Pressable accessibilityRole={onPress?'button':undefined}
+  accessibilityLabel={onPress?`Enregistrer ${task.name}`:undefined} onPress={onPress}
+  style={({pressed})=>({backgroundColor:pressed&&onPress?p.raised:p.card,borderRadius:14,
+   borderColor:pressed&&onPress?p.accent:p.line,borderWidth:1,padding:9,marginBottom:7,
+   flexDirection:'row',alignItems:'center',gap:10,transform:[{scale:pressed&&onPress?0.985:1}]})}>
+  <SubcategoryArt name={group} accent={p.accent}/>
+  <View style={{flex:1}}>
+   <Text style={{color:p.text,fontWeight:'700',fontSize:15}}>{task.name}</Text>
+   <Text style={{color:p.muted,fontSize:12}}>{ENTRETIEN_LABELS[task.skill]} · {task.mode==='fixed'?`+${Math.round(task.xp*2.3)} XP`:'XP variables'}</Text>
+  </View>
+  <Pressable accessibilityRole="button" accessibilityLabel={favorite?'Retirer des favoris':'Ajouter aux favoris'}
+   onPress={event=>{event.stopPropagation();onStar();}}
+   style={({pressed})=>({paddingHorizontal:9,paddingVertical:12,opacity:pressed?0.5:1})}>
+   <Text style={{color:p.accent,fontSize:25}}>{favorite?'★':'☆'}</Text>
+  </Pressable>
+ </Pressable>;
 }
 export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{p:UiPalette;entries:EntretienEntry[];onHistory:()=>void;onAchievements:()=>void;onCatalog:()=>void}){
  const summary=calculateEntretien(entries),progress=entretienProgress(summary.domainXp);
