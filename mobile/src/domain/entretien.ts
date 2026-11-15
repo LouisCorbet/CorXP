@@ -1,3 +1,4 @@
+import {xpToNextLevel,progressFromTotalXp} from './musculation';
 export type EntretienSkill='nettoyage'|'rangement'|'maintenance';
 export type EntretienMode='fixed'|'size'|'minutes';
 export type EntretienTask={id:string;name:string;skill:EntretienSkill;xp:number;mode?:EntretienMode};
@@ -58,19 +59,15 @@ export function entretienGroupFor(task:EntretienTask):string{
 export const ENTRETIEN_SKILLS:EntretienSkill[]=['nettoyage','rangement','maintenance'];
 export const ENTRETIEN_LABELS:Record<EntretienSkill,string>={nettoyage:'Nettoyage',rangement:'Rangement',maintenance:'Maintenance'};
 export type EntretienEntry={id:string;taskId:string;createdAt:string;localDay:string;size?:'small'|'medium'|'large';minutes?:number};
-export const ENTRETIEN_REWARDS=[100,250,500,1250,3000,6250,12500,25000,50000] as const;
+export const ENTRETIEN_REWARDS=[60,150,350,700,1500,3000,6000,12000,24000] as const;
+/** Les activités Entretien sont pondérées indépendamment des exercices Musculation. */
+export const ENTRETIEN_ACTIVITY_FACTOR=0.6;
+export function entretienXpForBase(base:number):number {return Math.round(base*ENTRETIEN_ACTIVITY_FACTOR);}
 export const ENTRETIEN_TIERS=['Quartz','Émeraude','Saphir','Rubis','Diamant','Diamant II','Diamant III','Diamant IV','Diamant V'] as const;
 export const ENTRETIEN_MILESTONES=[3,6,12,26,52,78,104,156,260] as const;
-export function entretienLevelCost(level:number):number {
- if(!Number.isSafeInteger(level)||level<1)throw new RangeError('Niveau invalide');
- return Math.ceil(9.5*Math.pow(level,1.5));
-}
-export function entretienProgress(total:number){
- if(!Number.isFinite(total)||total<0)throw new RangeError('XP invalides');
- let level=1,remaining=total;
- while(remaining>=entretienLevelCost(level)){remaining-=entretienLevelCost(level);level++;if(!Number.isSafeInteger(level))throw new RangeError('Niveau trop élevé');}
- return {level,earnedInLevel:remaining,requiredForNext:entretienLevelCost(level)};
-}
+/** Même courbe et mêmes seuils de niveau que Musculation, sans copie divergente. */
+export const entretienLevelCost=xpToNextLevel;
+export const entretienProgress=progressFromTotalXp;
 export function entretienBaseXp(entry:EntretienEntry):number{
  const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);
  if(!task)throw new RangeError('Activité inconnue');
@@ -128,8 +125,7 @@ export function calculateEntretien(entries:readonly EntretienEntry[]):EntretienS
  for(const entry of [...entries].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id))){
   const task=ENTRETIEN_TASKS.find(t=>t.id===entry.taskId);if(!task)continue;
   const base=entretienBaseXp(entry);
-  const level=entretienProgress(skills[task.skill]).level;
-  const activityXp=Math.round(base*2.3*(1+0.08*Math.sqrt(level-1)));
+  const activityXp=entretienXpForBase(base);
   counts.set(task.id,(counts.get(task.id)??0)+1);
   if(!unique.has(task.skill))unique.set(task.skill,new Set());
   unique.get(task.skill)!.add(task.id);

@@ -1,6 +1,7 @@
+import {xpToNextLevel,progressFromTotalXp} from '../src/domain/musculation.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_ACHIEVEMENTS,entretienBaseXp,entretienLevelCost,entretienProgress,calculateEntretien,entretienAchievementValue} from '../src/domain/entretien.ts';
+import {ENTRETIEN_TASKS,ENTRETIEN_GROUPS,entretienGroupFor,ENTRETIEN_SKILLS,ENTRETIEN_ACHIEVEMENTS,entretienBaseXp,entretienLevelCost,entretienProgress,entretienXpForBase,ENTRETIEN_REWARDS,calculateEntretien,entretienAchievementValue} from '../src/domain/entretien.ts';
 const entry=(id,taskId,day,options={})=>({id,taskId,localDay:day,createdAt:day+'T12:00:00.000Z',...options});
 test('catalogue complet 31/11/8',()=>{
  assert.equal(ENTRETIEN_TASKS.length,50);
@@ -11,6 +12,35 @@ test('progression croissante, sans plafond 200',()=>{
  for(let n=1;n<250;n++)assert.ok(entretienLevelCost(n+1)>entretienLevelCost(n));
  assert.equal(entretienProgress(0).level,1);
  assert.equal(entretienProgress(entretienLevelCost(1)).level,2);
+});
+test('mêmes coûts et mêmes niveaux que Musculation',()=>{
+ for(let level=1;level<=250;level++)assert.equal(entretienLevelCost(level),xpToNextLevel(level));
+ for(const xp of [0,54,100,108,500,1157,4000,20000,1000000])assert.deepEqual(entretienProgress(xp),progressFromTotalXp(xp));
+});
+test('deux passages d’aspirateur : 108 XP et niveau 2, non niveau 7',()=>{
+ const once=calculateEntretien([entry('a','nettoyage-1','2026-01-05')]);
+ const twice=calculateEntretien([entry('a','nettoyage-1','2026-01-05'),entry('b','nettoyage-1','2026-01-05')]);
+ assert.equal(entretienXpForBase(90),54);
+ assert.equal(once.domainXp,54);
+ assert.equal(entretienProgress(once.domainXp).level,1);
+ assert.equal(twice.domainXp,108);
+ assert.equal(twice.skills.nettoyage,108);
+ assert.equal(entretienProgress(twice.domainXp).level,2);
+ assert.equal(entretienProgress(twice.skills.nettoyage).level,2);
+});
+test('troisième passage : succès déclenché et récompense recalibrée',()=>{
+ const entries=['a','b','c'].map(id=>entry(id,'nettoyage-1','2026-01-05'));
+ const result=calculateEntretien(entries);
+ const success=ENTRETIEN_ACHIEVEMENTS.find(a=>a.id==='aspirateur-0');
+ assert.equal(success.rewardXp,60);
+ assert.deepEqual(ENTRETIEN_REWARDS,[60,150,350,700,1500,3000,6000,12000,24000]);
+ assert.equal(result.unlocks.filter(u=>u.id==='aspirateur-0').length,1);
+ assert.equal(result.domainXp,222);
+ assert.equal(entretienProgress(result.domainXp).level,2);
+});
+test('activité longue et tâche minutée : gains adaptés',()=>{
+ assert.equal(entretienXpForBase(450),270);
+ assert.equal(entretienXpForBase(entretienBaseXp(entry('m','maintenance-1','2026-01-05',{minutes:30}))),54);
 });
 test('tailles et durées validées',()=>{
  assert.equal(entretienBaseXp(entry('a','maintenance-1','2026-01-01',{minutes:10})),30);
@@ -24,7 +54,7 @@ test('tailles et durées validées',()=>{
 });
 test('XP activité crédités une seule fois au domaine et à la compétence',()=>{
  const result=calculateEntretien([entry('a','nettoyage-1','2026-01-01')]);
- assert.equal(result.entriesWithXp[0].activityXp,207);
+ assert.equal(result.entriesWithXp[0].activityXp,54);
  assert.equal(result.domainXp,result.skills.nettoyage);
  assert.equal(result.skills.rangement,0);
 });
