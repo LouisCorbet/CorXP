@@ -64,5 +64,5 @@ Il ne remplace pas volontairement un APK versionné existant.
 
 **À valider sur un appareil réel :** build release autonome (sans Metro), widgets, signature, mise à jour par-dessus la version précédente et conservation de SQLite. L'installation des mises à jour *dans l'application* reste une fonctionnalité future.
 
-Les APK de distribution sont compilés localement. GitHub Actions vérifie les tests, le prebuild et la compilation Kotlin.
+Les compilations et les vérifications sont exécutées localement avec les scripts du dépôt. Aucun workflow GitHub Actions ne lance automatiquement de tests ou de compilation.
 
