@@ -17,9 +17,10 @@ const alternateIcons=Object.fromEntries(iconThemes.map(name=>[name,{
     backgroundColor:({earth:'#F3EBDD',ocean:'#091B30',forest:'#10271D',ember:'#251517',neon:'#0A0A18'})[name]
   }
 }]));
-const version = process.env.CORXP_VERSION ?? '0.1.0';
+const release = require('./package.json');
+const version = process.env.CORXP_VERSION ?? release.version;
 const isWindows = process.platform === 'win32';
-const versionCode = Number(process.env.CORXP_VERSION_CODE ?? '1');
+const versionCode = Number(process.env.CORXP_VERSION_CODE ?? release.corxp.androidVersionCode);
 
 if (!/^\d+\.\d+\.\d+$/.test(version)) {
   throw new Error('CORXP_VERSION doit être au format x.y.z');
@@ -102,4 +103,5 @@ module.exports = {
     }
   }
 };
+
 

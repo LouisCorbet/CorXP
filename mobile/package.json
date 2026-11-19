@@ -1,6 +1,6 @@
 {
   "name": "corxp",
-  "version": "0.1.0",
+  "version": "0.1.30",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -35,5 +35,8 @@
   },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "corxp": {
+    "androidVersionCode": 234
   }
 }

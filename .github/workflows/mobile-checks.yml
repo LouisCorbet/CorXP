@@ -30,6 +30,25 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
+      - name: Verify PowerShell release version and syntax
+        shell: pwsh
+        run: |
+          $errorsFound = @()
+          Get-ChildItem ../scripts/*.ps1 | ForEach-Object {
+            $parseErrors = $null
+            $tokens = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors) | Out-Null
+            $errorsFound += $parseErrors
+          }
+          if ($errorsFound.Count) { throw ($errorsFound -join "`n") }
+          . ../scripts/release-version.ps1
+          $root = (Resolve-Path ..).Path
+          $package = Get-Content ./package.json -Raw | ConvertFrom-Json
+          $release = Get-CorxpReleaseVersion -RepoRoot $root
+          if ($release.Version -ne $package.version) { throw 'Release version mismatch' }
+          if ($release.VersionCode -lt $package.corxp.androidVersionCode) { throw 'Android version code regressed' }
+          $next = Get-CorxpReleaseVersion -RepoRoot $root -PreviousVersionCode ($release.VersionCode + 10)
+          if ($next.VersionCode -ne ($release.VersionCode + 11)) { throw 'Published Android version code must increase' }
       - name: Verify Android prebuild and widget launch receiver
         run: |
           npx expo prebuild --platform android --no-install
@@ -46,4 +65,5 @@ jobs:
       - name: Compile Android native modules
         run: ./gradlew :app:compileDebugKotlin --no-daemon
         working-directory: mobile/android
+
 

@@ -19,6 +19,7 @@ import { globalProgressFromDomains } from './src/domain/globalProgress';
 import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
+import { ExerciseXpDetails } from './src/components/ExerciseXpDetails';
 import { EntryScreen } from './src/components/EntryScreen';
 import { RestTimer } from './src/components/RestTimer';
 import { copyExercises, replaceExercise } from './src/domain/entryDraft';
@@ -583,6 +584,7 @@ export default function App(){
           <Text style={{color:p.text}}><Text style={{color:artColor(i)}}>● </Text>{titleCase(skill)}</Text><Text style={{color:p.accent,fontWeight:'800'}}>{v}%</Text>
         </View>)}
         <Text style={{color:p.muted,marginTop:14,fontSize:12}}>Répartition schématique de gameplay. Type de saisie : {exerciseInfo.kind==='cardio'?'durée + intensité':exerciseInfo.kind==='timed'?'durée':exerciseInfo.kind==='bodyweight'?'répétitions + lest':'répétitions + charge'}.</Text>
+        <ExerciseXpDetails exercise={exerciseInfo} bodyweightKg={profile.weightKg} p={p}/>
       </View>:null}
     </ModalFrame>
     <ModalFrame visible={!!sessionInfo} onClose={closeModal} p={p}>
@@ -614,4 +616,5 @@ export default function App(){
     </ModalFrame>
   </SafeAreaView>;
 }
+
 
