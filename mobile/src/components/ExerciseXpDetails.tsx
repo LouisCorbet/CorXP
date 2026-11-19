@@ -1,5 +1,6 @@
-import React from 'react';
-import { Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { ExerciseReferenceList } from './ExerciseReferenceList';
 import type { Exercise } from '../domain/exercises';
 import { exerciseXpDetails } from '../domain/exerciseXpDetails';
 import { LOAD_CONVENTIONS } from '../domain/exerciseReferences';
@@ -7,11 +8,20 @@ import { type UiPalette, titleCase } from './ExercisePicker';
 
 const fmt=(n:number,digits=2)=>n.toLocaleString('fr-FR',{maximumFractionDigits:digits});
 export function ExerciseXpDetails({exercise,bodyweightKg,p}:{exercise:Exercise;bodyweightKg:number;p:UiPalette}){
+  const [referencesVisible,setReferencesVisible]=useState(false);
   const d=exerciseXpDetails(exercise,bodyweightKg),reference=exercise.reference;
   return <View style={{marginTop:22,gap:10}}>
+    <ExerciseReferenceList visible={referencesVisible} onClose={()=>setReferencesVisible(false)} p={p} currentId={exercise.id}/>
     <Text style={{color:p.text,fontWeight:'900',fontSize:19}}>Comment sont calculées les XP ?</Text>
     <View style={{backgroundColor:p.raised,borderRadius:14,padding:13,gap:7}}>
-      <Text style={{color:p.accent,fontWeight:'900',fontSize:17}}>Référence de cet exercice : {fmt(reference.value)} {reference.unit==='kg'?'kg':'secondes'}</Text>
+      <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+        <Text style={{flex:1,color:p.accent,fontWeight:'900',fontSize:17}}>Référence de cet exercice : {fmt(reference.value)} {reference.unit==='kg'?'kg':'secondes'}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Voir toutes les références des exercices" hitSlop={8}
+          onPress={()=>setReferencesVisible(true)} style={({pressed})=>({width:28,height:28,borderRadius:14,borderWidth:1,borderColor:p.accent,
+            alignItems:'center',justifyContent:'center',backgroundColor:pressed?p.line:p.card})}>
+          <Text style={{color:p.accent,fontSize:17,fontWeight:'900'}}>i</Text>
+        </Pressable>
+      </View>
       <Text style={{color:p.text,lineHeight:21}}>{reference.unit==='kg'?LOAD_CONVENTIONS[reference.convention]:'Saisie en durée, sans charge fictive.'}</Text>
       <Text style={{color:p.muted,fontSize:12,lineHeight:19}}>Valeur d’équilibrage du jeu, commune aux utilisateurs. Ce n’est pas une performance personnelle mesurée.</Text>
       {reference.unit==='kg'&&['machine','cable'].includes(reference.convention)?<Text style={{color:p.muted,fontSize:12,lineHeight:19}}>Utilise les kilos indiqués sur le matériel. La référence dépend du type de machine ; aucune division automatique selon le nombre de poulies n’est appliquée.</Text>:null}
