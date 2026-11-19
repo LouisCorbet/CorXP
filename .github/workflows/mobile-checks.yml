@@ -22,8 +22,12 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: mobile/package.json
-      - run: npm install --no-audit --no-fund
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test
       - name: Verify Android prebuild and widget launch receiver
@@ -35,3 +39,11 @@ jobs:
           test -f assets/icons/dark-monochrome.png
           test -f assets/icons/dark-foreground.png
           test -f assets/icons/ocean-foreground.png
+          grep -q 'SCHEDULE_EXACT_ALARM' android/app/src/main/AndroidManifest.xml
+          grep -q 'add(CorxpTimerPackage())' android/app/src/main/java/fr/louiscorbet/corxp/MainApplication.kt
+          test -f android/app/src/main/java/fr/louiscorbet/corxp/CorxpTimerPackage.kt
+          test -f android/app/src/main/res/raw/rest_finished.wav
+      - name: Compile Android native modules
+        run: ./gradlew :app:compileDebugKotlin --no-daemon
+        working-directory: mobile/android
+

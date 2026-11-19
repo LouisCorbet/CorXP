@@ -39,6 +39,7 @@ module.exports = {
     userInterfaceStyle: 'automatic',
     android: {
       package: 'fr.louiscorbet.corxp',
+      permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
       adaptiveIcon: {
         foregroundImage: './assets/icons/dark-foreground.png',
         monochromeImage: './assets/icons/dark-monochrome.png',
@@ -48,7 +49,8 @@ module.exports = {
     },
     plugins: [
       ['expo-awesome-app-icon', {icons:alternateIcons}],
-      'expo-notifications',
+      ['expo-notifications',{sounds:['./assets/sounds/rest_finished.wav']}],
+      './plugins/withCorxpTimer',
       // Masquer la barre de navigation dès l'ouverture de l'application Android.
       // Le geste système permet toujours de la faire réapparaître temporairement.
       ['expo-navigation-bar', { hidden: true }],
@@ -100,3 +102,4 @@ module.exports = {
     }
   }
 };
+

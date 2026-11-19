@@ -4,6 +4,8 @@ import { type ActivityEntry, type EntryExercise, type StrengthSet, type TimedSet
 import { type Exercise, getExercise } from '../domain/exercises';
 import { Action, ExercisePicker, type UiPalette } from './ExercisePicker';
 import { ExerciseArt } from './Art';
+import { lastExerciseSets } from '../domain/entryDraft';
+import { loadDraft, saveDraft } from '../data/draftStore';
 
 type NumericEdit={title:string;value:string;onApply:(value:number)=>void;integer?:boolean};
 function NumericPad({edit,onClose,p}:{edit:NumericEdit|null;onClose:()=>void;p:UiPalette}){
@@ -34,38 +36,14 @@ function NumericPad({edit,onClose,p}:{edit:NumericEdit|null;onClose:()=>void;p:U
     </View>
   </Modal>;
 }
-function RestTimer({p}:{p:UiPalette}){
-  const [remaining,setRemaining]=useState(0);
-  const deadline=useRef<number|null>(null);
-  // Heure de fin absolue : le compte à rebours reste juste quand l'app passe en arrière-plan.
-  useEffect(()=>{
-    const interval=setInterval(()=>{
-      if(deadline.current===null)return;
-      const seconds=Math.max(0,Math.ceil((deadline.current-Date.now())/1000));
-      setRemaining(seconds);
-      if(seconds===0)deadline.current=null;
-    },250);
-    return ()=>clearInterval(interval);
-  },[]);
-  const addSeconds=(seconds:number)=>{
-    const now=Date.now();
-    deadline.current=Math.max(now,deadline.current??now)+seconds*1000;
-    setRemaining(Math.ceil((deadline.current-now)/1000));
+export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents,editing,draftKey}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[];editing?:ActivityEntry|null;draftKey:string}){
+  const [items,setItemsState]=useState<EntryExercise[]>(()=>loadDraft<EntryExercise[]>(draftKey)??editing?.items??[]);
+  const [picking,setPicking]=useState(()=>!editing&&!loadDraft<EntryExercise[]>(draftKey)?.length),[edit,setEdit]=useState<NumericEdit|null>(null),[busy,setBusy]=useState(false);
+  const itemsRef=useRef(items);
+  const setItems=(update:EntryExercise[]|((old:EntryExercise[])=>EntryExercise[]))=>{
+    const next=typeof update==='function'?update(itemsRef.current):update;
+    saveDraft(draftKey,next);itemsRef.current=next;setItemsState(next);
   };
-  const reset=()=>{deadline.current=null;setRemaining(0)};
-  const fmt=`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
-  return <View style={{backgroundColor:p.card,padding:9,borderRadius:12,borderColor:p.line,borderWidth:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-    <Text style={{color:p.accent,fontSize:20,fontWeight:'900',marginHorizontal:5}}>{fmt}</Text>
-    <View style={{flexDirection:'row',alignItems:'center'}}>
-      <Action p={p} label="+1 min" small onPress={()=>addSeconds(60)}/>
-      <Action p={p} label="+30 s" small onPress={()=>addSeconds(30)}/>
-      <Action p={p} label="Reset" small onPress={reset}/>
-    </View>
-  </View>;
-}
-export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents,editing}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[];editing?:ActivityEntry|null}){
-  const [items,setItems]=useState<EntryExercise[]>(editing?.items??[]);
-  const [picking,setPicking]=useState(!editing),[edit,setEdit]=useState<NumericEdit|null>(null),[busy,setBusy]=useState(false);
   const updateItem=(id:string,fn:(item:EntryExercise)=>EntryExercise)=>setItems(prev=>prev.map(item=>item.id===id?fn(item):item));
   const updateSet=(itemId:string,setId:string,modify:(s:StrengthSet|TimedSet)=>StrengthSet|TimedSet)=>updateItem(itemId,item=>({...item,sets:item.sets.map(set=>set.id===setId?modify(set):set)}));
   const defaultSet=(ex:Exercise):StrengthSet|TimedSet=>{
@@ -77,7 +55,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     return {id:newId(),reps:prior&&!isTimedSet(prior)?prior.reps:10,weightKg:prior&&!isTimedSet(prior)?prior.weightKg:ex.kind==='bodyweight'?0:20};
   };
   const addExercise=(ex:Exercise)=>{
-    setItems(old=>[...old,{id:newId(),exerciseId:ex.id,sets:[defaultSet(ex)]}]);
+    setItems(old=>[...old,{id:newId(),exerciseId:ex.id,sets:lastExerciseSets(previous,ex.id)??[defaultSet(ex)]}]);
     setPicking(false);
   };
   const adjust=(itemId:string,s:StrengthSet|TimedSet,field:'reps'|'weightKg'|'seconds',step:number)=>
@@ -123,8 +101,8 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     {text:'Continuer la saisie',style:'cancel'},
     {text:'Annuler la saisie',style:'destructive',onPress:onCancel}
   ]);
-  return <View style={{gap:12}}>
-    <RestTimer p={p}/>
+  return <View style={{gap:12,paddingTop:115}}>
+
     {items.map(item=>{
       const ex=getExercise(item.exerciseId)!;
       return <View key={item.id} style={{backgroundColor:p.card,borderRadius:17,borderWidth:1,borderColor:p.line,padding:12,marginBottom:5}}>
@@ -135,7 +113,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
             {ex.kind==='bodyweight'?<Text style={{color:p.muted,fontSize:11}}>Charge : {Math.round(bodyweightKg*(ex.bodyweightFraction??1)*10)/10} kg de poids corporel + lest</Text>:null}
           </View>
           <Pressable onPress={()=>onToggleFavorite(ex.id)} style={{padding:6}}><Text style={{color:p.accent,fontSize:23}}>{favorites.includes(ex.id)?'★':'☆'}</Text></Pressable>
-          <Pressable onPress={()=>setItems(old=>old.filter(i=>i.id!==item.id))} style={{padding:6}}><Text style={{color:p.muted,fontSize:20}}>×</Text></Pressable>
+          <Pressable disabled={!!editing} onPress={()=>setItems(old=>old.filter(i=>i.id!==item.id))} style={{padding:6,opacity:editing?0:1}}><Text style={{color:p.muted,fontSize:20}}>×</Text></Pressable>
         </View>
         {item.sets.map((set,index)=><View key={set.id} style={{borderTopWidth:index?1:0,borderColor:p.line,paddingVertical:5,flexDirection:'row',alignItems:'center',gap:4}}>
           <Text style={{color:p.muted,fontWeight:'800',width:27}}>#{index+1}</Text>
@@ -163,11 +141,11 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
         <Action label="+ Ajouter une série" p={p} onPress={()=>updateItem(item.id,it=>({...it,sets:[...it.sets,defaultSet(ex)]}))}/>
       </View>;
     })}
-    {picking?<View style={{backgroundColor:p.card,borderRadius:16,padding:13}}>
+    {!editing&&picking?<View style={{backgroundColor:p.card,borderRadius:16,padding:13}}>
       <Text style={{color:p.text,fontSize:16,fontWeight:'800',marginBottom:10}}>Choisir un exercice</Text>
       <ExercisePicker p={p} onChoose={addExercise} onCancel={()=>setPicking(false)} favorites={favorites} recent={recents}/>
 
-    </View>:<Action p={p} label="+ Ajouter un exercice" onPress={()=>setPicking(true)}/>}
+    </View>:!editing?<Action p={p} label="+ Ajouter un exercice" onPress={()=>setPicking(true)}/>:null}
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
       <View style={{flex:1,marginRight:4}}><Pressable onPress={confirmCancel}
   style={({pressed})=>({backgroundColor:pressed?'#8D2020':'#B52B37',paddingVertical:13,paddingHorizontal:5,borderRadius:11,alignItems:'center'})}>
@@ -178,3 +156,4 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     <NumericPad edit={edit} onClose={()=>setEdit(null)} p={p}/>
   </View>;
 }
+
