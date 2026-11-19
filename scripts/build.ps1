@@ -1,6 +1,12 @@
 # Build de développement puis installation directe sur Android via ADB (USB ou Wi-Fi).
 $ErrorActionPreference = 'Stop'
 $mobile = Join-Path $PSScriptRoot '..\mobile'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'release-version.ps1')
+$release = Get-CorxpReleaseVersion -RepoRoot $repoRoot
+$env:CORXP_VERSION = $release.Version
+$env:CORXP_VERSION_CODE = "$($release.VersionCode)"
+
 
 Push-Location $mobile
 try {
@@ -47,3 +53,4 @@ try {
 finally {
     Pop-Location
 }
+

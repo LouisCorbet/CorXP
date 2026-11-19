@@ -55,20 +55,11 @@ try {
     $subjects = @($subjects | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
     if (-not $subjects.Count) { $subjects = @('Mise a jour technique') }
 
-    if (-not $previous) {
-        $version = '0.1.0'
-        $code = 1
-    } else {
-        $v = [version][string]$previous.version
-        $major = $v.Major; $minor = $v.Minor; $patch = $v.Build
-        $breaking = @($subjects | Where-Object { $_ -match '^[a-zA-Z]+(\([^)]+\))?!:' }).Count -gt 0
-        $feature = @($subjects | Where-Object { $_ -match '^feat(\([^)]+\))?:' }).Count -gt 0
-        if ($breaking) { $major++; $minor = 0; $patch = 0 }
-        elseif ($feature) { $minor++; $patch = 0 }
-        else { $patch++ }
-        $version = "$major.$minor.$patch"
-        $code = [int]$previous.versionCode + 1
-    }
+    . (Join-Path $PSScriptRoot 'release-version.ps1')
+    $previousCode = if ($previous) { [int]$previous.versionCode } else { 0 }
+    $release = Get-CorxpReleaseVersion -RepoRoot $root -PreviousVersionCode $previousCode
+    $version = $release.Version
+    $code = $release.VersionCode
     $sections = [ordered]@{
         'Fonctionnalites' = [System.Collections.Generic.List[string]]::new()
         'Correctifs' = [System.Collections.Generic.List[string]]::new()
@@ -120,3 +111,4 @@ try {
         Write-Host "Publication disponible : https://app.louiscorbet.fr"
     } finally { Remove-Item $temp -ErrorAction SilentlyContinue }
 } finally { Pop-Location }
+

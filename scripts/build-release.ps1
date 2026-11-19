@@ -1,8 +1,16 @@
 param(
-    [Parameter(Mandatory=$true)][string]$Version,
-    [Parameter(Mandatory=$true)][int]$VersionCode
+    [string]$Version,
+    [int]$VersionCode = 0
 )
 $ErrorActionPreference = 'Stop'
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+. (Join-Path $PSScriptRoot 'release-version.ps1')
+$release = Get-CorxpReleaseVersion -RepoRoot $repoRoot
+if (-not $Version) { $Version = $release.Version }
+if ($VersionCode -eq 0) { $VersionCode = $release.VersionCode }
+if ($VersionCode -lt $release.VersionCode) { throw "VersionCode trop bas : minimum $($release.VersionCode)" }
+Write-Host "Version : $Version (Android $VersionCode)"
+
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw 'Version attendue : x.y.z' }
 if ($VersionCode -lt 1) { throw 'VersionCode doit être supérieur à 0' }
@@ -112,3 +120,4 @@ try {
 finally {
     Pop-Location
 }
+
