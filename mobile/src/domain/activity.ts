@@ -1,5 +1,5 @@
 import { EXERCISES, getExercise } from './exercises';
-import { addAchievementReward, effectiveBodyweightKg, progressFromTotalXp, xpForCardio, xpForWeightedSet, type Muscle, type Skill, type XpBreakdown } from './musculation';
+import { addAchievementReward, effectiveBodyweightKg, progressFromTotalXp, xpForCardio, xpForWeightedSet, distributePracticeXp, type Skill, type XpBreakdown } from './musculation';
 
 export type StrengthSet = { id: string; reps: number; weightKg: number };
 export type TimedSet = { id: string; seconds: number; intensity?: 'low'|'medium'|'high' };
@@ -54,7 +54,7 @@ export function calculateEntry(entry:ActivityEntry):XpBreakdown {
           ?effectiveBodyweightKg(entry.bodyweightKg,exercise.bodyweightFraction??1,set.weightKg)
           :set.weightKg;
         if(exercise.reference.unit!=='kg')throw new RangeError('Charge de référence manquante');
-        xp=xpForWeightedSet(weight,set.reps,exercise.contributions,exercise.reference.value,exercise.dominant as Muscle);
+        xp=xpForWeightedSet(weight,set.reps,exercise.contributions,exercise.reference.value,exercise.reference.repetitions);
       }else{
         if(!isTimedSet(set)||!Number.isFinite(set.seconds)||set.seconds<=0)throw new RangeError('Durée invalide');
         if(exercise.reference.unit!=='seconds')throw new RangeError('Durée de référence manquante');
@@ -63,9 +63,7 @@ export function calculateEntry(entry:ActivityEntry):XpBreakdown {
         else {
           // 100 XP par durée de référence, sans charge fictive pour un exercice saisi en temps.
           const base=cents(100*minutes);
-          xp={domainXp:base,skills:{}};
-          for(const [skill,part] of Object.entries(exercise.contributions))
-            xp.skills[skill as Skill]=cents(base*part!/100);
+          xp=distributePracticeXp(base,exercise.contributions);
         }
       }
       domainXp+=xp.domainXp;

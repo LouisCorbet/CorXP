@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CURVE, REFERENCE_TOTAL_KG, xpToNextLevel, progressFromTotalXp, xpForWeightedSet, effectiveBodyweightKg, xpForCardio, addAchievementReward } from '../src/domain/musculation.ts';
+import { CURVE, MUSCLES, xpToNextLevel, progressFromTotalXp, xpForWeightedSet, effectiveBodyweightKg, xpForCardio, addAchievementReward } from '../src/domain/musculation.ts';
 import { EXERCISES, getExercise } from '../src/domain/exercises.ts';
 
 test('courbe retenue et premier niveau', () => {
@@ -9,12 +9,12 @@ test('courbe retenue et premier niveau', () => {
   assert.equal(progressFromTotalXp(100).level, 2);
   assert.ok(xpToNextLevel(11) > xpToNextLevel(10));
 });
-test('références musculaires', () => assert.equal(REFERENCE_TOTAL_KG, 850));
-test('exemple normalisé à la référence : crédit principal et secondaire', () => {
-  const x = xpForWeightedSet(100, 1, { pectoraux: 90, triceps: 10 }, 100, 'pectoraux');
-  assert.equal(x.skills.pectoraux, 8.5);
-  assert.equal(x.skills.triceps, 2.02);
-  assert.equal(x.domainXp, 10.52);
+test('les quinze muscles sont conservés sans anciennes pondérations de force',()=>assert.equal(MUSCLES.length,15));
+test('XP globales puis répartition proportionnelle', () => {
+  const x = xpForWeightedSet(100, 1, { pectoraux: 90, triceps: 10 }, 100, 10);
+  assert.equal(x.skills.pectoraux, 9);
+  assert.equal(x.skills.triceps, 1);
+  assert.equal(x.domainXp, 10);
 });
 test('pompes et tractions utilisent une fraction du poids corporel', () => {
   assert.equal(effectiveBodyweightKg(70, .6), 42);

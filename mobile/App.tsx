@@ -8,7 +8,7 @@ import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesom
 import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
-import { progressFromTotalXp, MUSCLE_REFERENCE_KG, type Skill } from './src/domain/musculation';
+import { progressFromTotalXp, MUSCLES, type Skill } from './src/domain/musculation';
 import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
 import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
@@ -32,7 +32,7 @@ type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashbo
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
-const skills:Skill[]=[...Object.keys(MUSCLE_REFERENCE_KG) as Skill[],'cardio'];
+const skills:Skill[]=[...MUSCLES,'cardio'];
 function Progress({xp,p,compact=false}:{xp:number;p:UiPalette;compact?:boolean}){
   const value=progressFromTotalXp(xp),percent=100*value.earnedInLevel/value.requiredForNext;
   return <View style={{marginTop:compact?4:8}}>
@@ -571,7 +571,7 @@ export default function App(){
       p={p} onClose={()=>setCelebrations(queue=>queue.slice(1))}/>:null}
     <ModalFrame visible={info} onClose={closeModal} p={p}>
       <Heading text="Comment ça marche ?" p={p}/>
-      <Text style={{color:p.text,lineHeight:24}}>Une saisie peut contenir autant d'exercices et de séries que souhaité. Plusieurs saisies réalisées le même jour forment une séance dans l’historique.\n\nPour les exercices de force, la charge est comparée à la référence propre à chaque exercice. À répétitions égales et au même pourcentage de référence, le muscle principal gagne autant d’XP. Les muscles secondaires gardent leur répartition et leur pondération. La référence et sa convention de saisie sont indiquées dans les détails de chaque exercice. Les exercices cardio utilisent la durée et une intensité (50, 100 ou 150 XP/min), avec un partage Cardio/muscles. Les gains de compétences ont leur propre niveau.\n\nLes succès débloqués ajoutent une récompense d’XP au domaine uniquement. Toute la progression est recalculable à partir de l'historique.</Text>
+      <Text style={{color:p.text,lineHeight:24}}>Une saisie peut contenir autant d'exercices et de séries que souhaité. Plusieurs saisies réalisées le même jour forment une séance dans l’historique.\n\nPour les exercices de force, les XP Musculation valent 100 × (répétitions × charge effective) ÷ (répétitions de référence × charge de référence). Ces XP sont ensuite réparties proportionnellement entre les muscles selon leur implication, sans multiplicateur supplémentaire. La référence et sa convention de saisie sont indiquées dans les détails de chaque exercice. Les exercices cardio utilisent la durée et une intensité (50, 100 ou 150 XP/min), avec un partage Cardio/muscles. Les gains de compétences ont leur propre niveau.\n\nLes succès débloqués ajoutent une récompense d’XP au domaine uniquement. Toute la progression est recalculable à partir de l'historique.</Text>
     </ModalFrame>
     <ModalFrame visible={!!exerciseInfo} onClose={closeModal} p={p}>
       {exerciseInfo?<View>

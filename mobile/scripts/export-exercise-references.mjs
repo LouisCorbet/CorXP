@@ -1,55 +1,69 @@
 import { writeFileSync } from 'node:fs';
 import { EXERCISES } from '../src/domain/exercises.ts';
-import { LOAD_CONVENTIONS } from '../src/domain/exerciseReferences.ts';
-const header=`# Références d’équilibrage des exercices — règles XP v2
+import { CALIBRATION_PROFILE, LOAD_CONVENTIONS } from '../src/domain/exerciseReferences.ts';
+const fmt=n=>n.toLocaleString('fr-FR',{maximumFractionDigits:2});
+const header=`# Étalons 10RM estimés — règles XP v3
 
-Cette grille initiale est une proposition de paramètres de jeu, à affiner selon les essais. Elle ne décrit pas des performances universelles ni les 10RM personnelles de l’utilisateur. Les références sont obligatoires dans le catalogue et ne sont jamais déduites automatiquement du nombre de poulies.
+## Profil de calibration
 
-## Règle de comparaison
+Grille de jeu estimée pour un homme dont l’étalon au développé couché barre est **10 répétitions à ${CALIBRATION_PROFILE.benchPress10RmKg} kg**. Un résultat au DC ne fournit pas les vrais 10RM des autres exercices : les valeurs ci-dessous sont des choix de calibration, pas des performances individuelles mesurées ou des prédictions universelles.
 
-À nombre de répétitions identique et au même rapport charge / référence de l’exercice, le muscle principal reçoit autant d’XP pour tous les exercices. Avec cette grille, 10 répétitions à 75 kg au développé couché et 10 répétitions à 25 kg au fly machine donnent chacune **85 XP aux pectoraux**. Le DC crédite aussi davantage les triceps et les épaules : les totaux du domaine ne sont donc pas nécessairement égaux.
+Pour les exercices au poids du corps, le profil étalon pèse **${CALIBRATION_PROFILE.bodyweightKg} kg**. Les références sont des charges effectives, incluant un lest théorique indiqué dans le tableau. Le calcul d’une saisie utilise toujours le poids corporel conservé dans cette saisie, pas le poids du profil étalon.
 
-Les chiffres « 100 kg au DC / 30 kg au fly » étaient un exemple de principe, pas des valeurs imposées. Avec les références retenues 75 / 25, 100 kg au DC correspond à environ 33,33 kg au fly pour le crédit aux pectoraux, à répétitions égales.
+Les machines et poulies ont des transmissions et configurations différentes ; leurs valeurs sont nominales et restent ajustables selon le matériel. Aucune division automatique fondée uniquement sur le nombre de poulies n’est appliquée.
 
-### Formule de force
+## Calcul validé
 
-- Base : (charge effective / référence de l’exercice) × répétitions × 8,5.
-- XP d’un muscle : base × (part du muscle / part du muscle principal) × (référence musculaire du principal / référence musculaire de ce muscle).
-- Les 15 références musculaires historiques sont conservées pour les muscles secondaires ; leur somme 850 fournit le facteur global 8,5 (= 850 / 100).
-- Chaque muscle est arrondi au centième après le calcul exact ; le domaine reçoit la somme de ces valeurs.
-- Doubler la charge ou le nombre de répétitions double le crédit, à l’arrondi près.
+1. **XP Musculation** = 100 × (répétitions × charge effective) / (répétitions de référence × charge de référence).
+2. **XP de chaque muscle** = XP Musculation × pourcentage d’implication / 100.
+3. Aucun coefficient supplémentaire lié à la force du muscle ou à sa part comme muscle principal. Les anciennes références musculaires 75/35/40/etc. ne participent plus au calcul.
+4. Le total du domaine est calculé en premier et ne dépend pas de la répartition musculaire. Les allocations arrondies au centième conservent exactement ce total par la méthode des plus forts restes (égalité départagée par identifiant alphabétique).
+5. Les bonus de succès s’ajoutent uniquement aux XP du domaine, jamais aux muscles.
 
-### Conventions de saisie
+### Exemples
 
-- Barre : charge totale, barre comprise.
-- Haltères : poids d’un seul haltère, y compris les mouvements bilatéraux ; la référence utilise la même unité. Ne pas additionner automatiquement deux haltères dans les anciennes saisies.
-- Poulies à deux côtés : poids affiché sur une pile, par côté.
-- Machine : charge indiquée ou chargée sur la machine. Les transmissions, leviers et appareils sont différents ; les références proposées sont nominales et peuvent demander une calibration propre au matériel. Une référence commune ne mesure pas la résistance réelle de toutes les machines.
-- Poids du corps : fraction déjà définie dans le catalogue × poids du profil au moment de la saisie + lest. Les références ci-dessous correspondent à un profil de base de 70 kg sans lest ; le calcul réel utilise le poids enregistré dans chaque saisie.
-- Le nombre de répétitions est celui saisi dans l’application ; aucune conversion rétroactive du nombre de côtés ou d’haltères n’est effectuée.
+| Série | Étalon | XP Musculation | Répartition musculaire |
+|---|---|---:|---|
+| DC : 15 × 50 kg | 10 × 100 kg | 75 | Pectoraux 52,5 ; triceps 15 ; épaules 7,5 |
+| Fly machine : 15 × 15 kg | 10 × 30 kg | 75 | Pectoraux 71,25 ; épaules 3,75 |
 
-### Durée
+Tous les exercices de force rapportent **100 XP Musculation à leur propre étalon**. Un exercice isolé peut en attribuer une plus grande part à un seul muscle ; le domaine reçoit toujours la même base de 100 XP.
 
-Le cardio et les exercices uniquement chronométrés gardent une référence de 60 secondes, pour 100 XP. Le cardio conserve ses intensités 0,5 / 1 / 1,5 et sa répartition ; le gainage et le farmer walk restent basés uniquement sur la durée. Une charge n’est pas inventée lorsqu’elle n’est pas saisie.
+## Conventions
 
-## Grille complète
+- Barre : total, barre comprise.
+- Haltères : poids d’un seul haltère, même pour un mouvement bilatéral.
+- Deux poulies : poids affiché sur une pile, par côté.
+- Machine : charge affichée ou chargée sur le matériel utilisé.
+- Poids du corps : poids corporel historique × fraction mobilisée + lest. Le tableau donne la charge effective totale et son équivalent en lest pour le profil de ${CALIBRATION_PROFILE.bodyweightKg} kg.
+- Aucune conversion rétroactive des kilos ou du nombre de répétitions saisis n’est effectuée.
 
-| Exercice | Référence | Convention |
+## Grille des ${EXERCISES.length} exercices
+
+| Exercice | Étalon | Convention / hypothèse |
 |---|---:|---|
 `;
-const rows=EXERCISES.map(ex=>`| ${ex.name} | ${ex.reference.value.toLocaleString('fr-FR')} ${ex.reference.unit==='kg'?'kg':'s'} | ${ex.reference.unit==='kg'?LOAD_CONVENTIONS[ex.reference.convention]:ex.kind==='cardio'?'Durée à intensité moyenne':'Durée seule'} |`).join('\n');
+const rows=EXERCISES.map(ex=>{
+  const ref=ex.reference;
+  const value=ref.unit==='kg'?`${ref.repetitions} × ${fmt(ref.value)} kg`:`${fmt(ref.value)} s`;
+  let note=ref.unit==='kg'?LOAD_CONVENTIONS[ref.convention]:ex.kind==='cardio'?'Durée à intensité moyenne':'Durée seule';
+  if(ex.kind==='bodyweight')note+=` ; à ${CALIBRATION_PROFILE.bodyweightKg} kg de corps : +${fmt(ref.value-CALIBRATION_PROFILE.bodyweightKg*ex.bodyweightFraction)} kg de lest`;
+  return `| ${ex.name} | ${value} | ${note} |`;
+}).join('\n');
 const footer=`
 
-## Ajouter ou modifier un exercice
+## Durée et cardio
 
-La définition de chaque exercice exige une référence explicite : charge positive et convention pour une saisie de force, durée positive pour une saisie chronométrée. Aucun repli vers 20 ou 50 kg n’existe. Le typage refuse une nouvelle définition sans référence ; la validation du catalogue refuse les unités incompatibles ou les valeurs nulles/négatives. Les tests couvrent les ${EXERCISES.length} exercices et l’égalité du crédit au muscle principal.
+Les 15 exercices saisis uniquement en durée gardent un étalon de **60 secondes pour 100 XP**. Le cardio conserve ses coefficients d’intensité 0,5 / 1 / 1,5 et sa répartition proportionnelle. Le gainage et le farmer walk restent calculés en durée ; aucun faux 10RM n’est attribué à une saisie qui ne mesure pas la charge.
 
-Le détail du calcul et les valeurs proposées à la première saisie utilisent cette même référence. Pour une série au poids du corps, l’ajout de lest reste nul par défaut.
+## Ajouter un exercice
 
-## Historique et progression
+Chaque exercice de force doit fournir explicitement une charge de référence, sa convention et un nombre de répétitions de référence strictement positif (10 dans cette grille). Un exercice chronométré doit fournir sa durée de référence. Aucune valeur de remplacement implicite n’existe. Le typage et la validation du catalogue refusent les données manquantes, négatives ou incompatibles.
 
-Les données brutes (charge, répétitions, durée, poids du profil, date) ne sont ni écrasées ni converties. Comme convenu pour les paramètres d’équilibrage, l’historique est recalculé avec les règles v2 ; les XP et les niveaux Musculation peuvent donc augmenter ou diminuer. Les succès gardent leurs critères et ne sont pas crédités une deuxième fois. La courbe de niveaux, le domaine Entretien et les records de charge ne changent pas.
+## Historique
 
-Ce document est généré depuis le catalogue avec \`node --import=tsx scripts/export-exercise-references.mjs\` dans le dossier mobile.
+Les poids, répétitions, dates et poids corporels déjà enregistrés restent intacts. Les XP et niveaux Musculation sont recalculés avec ces règles v3, comme prévu pour les paramètres d’équilibrage. Changer uniquement le poids du profil ne modifie pas les saisies passées. Les critères des succès et la courbe des niveaux restent identiques ; les succès ne sont pas crédités deux fois. Le domaine Entretien ne change pas.
+
+Génération : \`node --import=tsx scripts/export-exercise-references.mjs\` depuis le dossier mobile.
 `;
 writeFileSync(new URL('../../docs/EXERCISE_REFERENCES.md',import.meta.url),header+rows+footer);

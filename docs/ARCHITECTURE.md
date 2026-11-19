@@ -43,7 +43,7 @@ Le schéma produit n'est **pas figé ni migré** dans ce premier commit. Seule l
 ## Calcul XP
 
 - Seule la pratique génère de l'XP.
-- Pour une série de musculation : charge relative à la référence de l’exercice, normalisation de la part du muscle principal et pondération des muscles secondaires par les 15 références de force. Voir PRODUCT_V1.md et EXERCISE_REFERENCES.md.
+- Pour une série de musculation : domaine = 100 × volume / volume de référence de l’exercice, puis répartition proportionnelle exacte au centième. Le total du domaine ne dépend pas des allocations musculaires. Voir PRODUCT_V1.md et EXERCISE_REFERENCES.md.
 - Répartition en pourcentages entre compétences/muscles ; somme exacte des allocations = XP bruts, avec convention explicite d'arrondi.
 - Règles déterministes et versionnées, indépendantes du stockage/UI.
 - Les succès attestent une performance et sont déclenchés par les données ; leur récompense n’est appliquée qu’au domaine.

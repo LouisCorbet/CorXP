@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { EXERCISES } from '../domain/exercises';
-import { LOAD_CONVENTIONS } from '../domain/exerciseReferences';
+import { CALIBRATION_PROFILE, LOAD_CONVENTIONS } from '../domain/exerciseReferences';
 import type { UiPalette } from './ExercisePicker';
 
 const folded=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -21,7 +21,7 @@ export function ExerciseReferenceList({visible,onClose,p,currentId}:{visible:boo
             <Text style={{color:p.text,fontSize:24}}>×</Text>
           </Pressable>
         </View>
-        <Text style={{color:p.muted,fontSize:12,lineHeight:18}}>Repères d’équilibrage du jeu. La convention de saisie est précisée pour chaque exercice. Au poids du corps, les kg correspondent à la charge effective de référence, pas au lest à ajouter.</Text>
+        <Text style={{color:p.muted,fontSize:12,lineHeight:18}}>10RM estimés pour un profil étalon à 10 × {CALIBRATION_PROFILE.benchPress10RmKg} kg au DC. Hypothèse de {CALIBRATION_PROFILE.bodyweightKg} kg de poids corporel pour les mouvements au poids du corps. Les kg indiquent alors la charge effective totale, pas le lest.</Text>
         <TextInput value={query} onChangeText={setQuery} placeholder="Rechercher un exercice" accessibilityLabel="Rechercher un exercice dans les références"
           placeholderTextColor={p.muted} autoCorrect={false} style={{color:p.text,backgroundColor:p.raised,borderRadius:10,paddingHorizontal:12,paddingVertical:10}}/>
         <Text style={{color:p.muted,fontSize:12}}>{exercises.length} / {EXERCISES.length} exercices</Text>
@@ -32,7 +32,7 @@ export function ExerciseReferenceList({visible,onClose,p,currentId}:{visible:boo
               <Text style={{color:p.muted,fontSize:11,lineHeight:16,marginTop:3}}>{ex.reference.unit==='kg'
                 ?LOAD_CONVENTIONS[ex.reference.convention]:ex.kind==='cardio'?'Durée à intensité moyenne':'Durée seule'}</Text>
             </View>
-            <Text style={{color:p.accent,fontWeight:'900',fontSize:15,textAlign:'right'}}>{ex.reference.value.toLocaleString('fr-FR')} {ex.reference.unit==='kg'?'kg':'s'}</Text>
+            <Text style={{color:p.accent,fontWeight:'900',fontSize:15,textAlign:'right'}}>{ex.reference.unit==='kg'?`${ex.reference.repetitions} × `:''}{ex.reference.value.toLocaleString('fr-FR')} {ex.reference.unit==='kg'?'kg':'s'}</Text>
           </View>)}
           {!exercises.length?<Text style={{color:p.muted,paddingVertical:18}}>Aucun exercice correspondant.</Text>:null}
         </ScrollView>
