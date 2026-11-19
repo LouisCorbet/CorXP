@@ -101,7 +101,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     {text:'Continuer la saisie',style:'cancel'},
     {text:'Annuler la saisie',style:'destructive',onPress:onCancel}
   ]);
-  return <View style={{gap:12,paddingTop:115}}>
+  return <View style={{gap:12,paddingTop:48}}>
 
     {items.map(item=>{
       const ex=getExercise(item.exerciseId)!;
@@ -156,4 +156,5 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     <NumericPad edit={edit} onClose={()=>setEdit(null)} p={p}/>
   </View>;
 }
+
 
