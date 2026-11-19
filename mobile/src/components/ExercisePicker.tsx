@@ -3,15 +3,8 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { EXERCISES, type Exercise } from '../domain/exercises';
 import { ExerciseArt, ZoneArt, MuscleArt } from './Art';
 
-export type UiPalette={bg:string;card:string;raised:string;text:string;muted:string;accent:string;line:string};
-export const PALETTES:Record<'dark'|'earth'|'ocean'|'forest'|'ember'|'neon',UiPalette>={
-  dark:{bg:'#101322',card:'#1E2338',raised:'#30374F',text:'#F3F0FF',muted:'#B6BAD2',accent:'#B6A4FF',line:'#3B425A'},
-  earth:{bg:'#F3EBDD',card:'#FFF9EF',raised:'#E8D9C6',text:'#342E27',muted:'#7D7366',accent:'#B45E43',line:'#D8C9B6'},
-  ocean:{bg:'#091B30',card:'#122B43',raised:'#25445D',text:'#E5F5FF',muted:'#ABC4D7',accent:'#49D6C5',line:'#42667C'},
-  forest:{bg:'#10271D',card:'#1D392B',raised:'#31533D',text:'#E9F7E8',muted:'#AAC9B0',accent:'#E8BD77',line:'#52715A'},
-  ember:{bg:'#251517',card:'#392024',raised:'#563137',text:'#FFF0DE',muted:'#D6AEA5',accent:'#E6BC7A',line:'#79504E'},
-  neon:{bg:'#0A0A18',card:'#1A1530',raised:'#30274C',text:'#F6EFFF',muted:'#B9ACD6',accent:'#65E0DA',line:'#59467A'}
-};
+import { PALETTES, type UiPalette } from '../domain/themes';
+export { PALETTES, type UiPalette };
 export const ZONES:Record<string,string[]>={
   'Haut du corps':['pectoraux','epaules','dorsaux','trapezes','biceps','triceps','avant_bras'],
   Tronc:['abdominaux','obliques','lombaires'],
@@ -56,3 +49,4 @@ export function ExercisePicker({p,onChoose,onCancel,favorites=[],recent=[],onTog
     {onCancel?<View style={{alignItems:'flex-end',marginTop:6}}><Action p={p} label="Annuler" small onPress={onCancel}/></View>:null}
   </View>;
 }
+

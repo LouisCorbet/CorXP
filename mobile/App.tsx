@@ -20,6 +20,9 @@ import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalW
 import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
 import { EntryScreen } from './src/components/EntryScreen';
+import { RestTimer } from './src/components/RestTimer';
+import { copyExercises, replaceExercise } from './src/domain/entryDraft';
+import { clearDraft, loadDraft, saveDraft } from './src/data/draftStore';
 import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
 import { calculateEntretien, entretienProgress, ENTRETIEN_SKILLS, ENTRETIEN_ACHIEVEMENTS, ENTRETIEN_LABELS, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
@@ -32,7 +35,7 @@ const skills:Skill[]=[...Object.keys(MUSCLE_REFERENCE_KG) as Skill[],'cardio'];
 function Progress({xp,p,compact=false}:{xp:number;p:UiPalette;compact?:boolean}){
   const value=progressFromTotalXp(xp),percent=100*value.earnedInLevel/value.requiredForNext;
   return <View style={{marginTop:compact?4:8}}>
-    <View style={{height:compact?7:10,backgroundColor:p.raised,borderRadius:8,overflow:'hidden'}}><View style={{height:'100%',width:`${percent}%`,backgroundColor:p.accent,borderRadius:8}}/></View>
+    <View style={{height:compact?7:10,backgroundColor:p.raised,borderRadius:8,overflow:'hidden'}}><View style={{height:'100%',width:`${percent}%`,backgroundColor:compact?p.secondary:p.accent,borderRadius:8}}/></View>
     <Text style={{color:p.muted,marginTop:compact?4:7,fontSize:compact?11:12}}>{fmt(value.earnedInLevel)} / {fmt(value.requiredForNext)} XP · {fmt(value.requiredForNext-value.earnedInLevel)} restantes</Text>
   </View>;
 }
@@ -161,7 +164,7 @@ function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
     {values.length?<View style={{flexDirection:'row',alignItems:'flex-end',height:148,gap:6}}>
       {values.map(day=><View key={day.day} style={{flex:1,justifyContent:'flex-end',alignItems:'center',height:'100%'}}>
         <Text style={{color:p.muted,fontSize:10}}>{fmt(day.xp)}</Text>
-        <View style={{height:Math.max(4,99*day.xp/max),width:'85%',backgroundColor:p.accent,borderTopLeftRadius:6,borderTopRightRadius:6,marginTop:5}}/>
+        <View style={{height:Math.max(4,99*day.xp/max),width:'85%',backgroundColor:values.indexOf(day)%2?p.secondary:p.accent,borderTopLeftRadius:6,borderTopRightRadius:6,marginTop:5}}/>
         <Text style={{color:p.muted,fontSize:10,marginTop:6}}>{day.day.slice(8,10)}/{day.day.slice(5,7)}</Text>
       </View>)}
     </View>:<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>}
@@ -211,6 +214,8 @@ export default function App(){
   const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
   const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
+  const [editingItemId,setEditingItemId]=useState<string|null>(null);
+  const entryDraftKey=editingEntry?`musculation-edit-${editingEntry.id}-${editingItemId}`:'musculation-draft';
   const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
   const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   // Always render with a valid palette, including when persisted theme data is stale.
@@ -226,7 +231,11 @@ export default function App(){
       ensureActivitySchema();
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
-      setEntries(listEntries());setReminder(loadReminder());ensureEntretienSchema();setEntretienEntries(listEntretienEntries());setEntretienFavorites(listEntretienFavorites());setReady(true);
+      const savedEntries=listEntries();setEntries(savedEntries);
+      const editTarget=loadDraft<{entryId:string;itemId:string}>('musculation-active-edit');
+      const savedEdit=savedEntries.find(entry=>entry.id===editTarget?.entryId&&entry.items.some(item=>item.id===editTarget.itemId));
+      if(savedEdit&&editTarget){setEditingEntry(savedEdit);setEditingItemId(editTarget.itemId);}
+      setReminder(loadReminder());ensureEntretienSchema();setEntretienEntries(listEntretienEntries());setEntretienFavorites(listEntretienFavorites());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
   useEffect(()=>{
@@ -333,7 +342,8 @@ export default function App(){
     setReminder(next);
     Alert.alert('Rappels enregistrés',next.enabled?'Notifications programmées pour les jours sélectionnés.':'Notifications désactivées.');
   };
-  const saveEntry=(entry:ActivityEntry)=>{
+  const saveEntry=(submitted:ActivityEntry)=>{
+    const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):submitted;
     const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
     const updated=calculateSummary(next);
     const items:{key:string;title:string;details:string[]}[]=[];
@@ -358,31 +368,50 @@ export default function App(){
     if(editingEntry)updateEntry(entry);
     else storeEntry(entry);
     setEntries(next);
+    clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
     setEditingEntry(null);
     go(editingEntry?'dashboard':'domain');
     if(items.length)setCelebrations(old=>[...old,...items]);
     if(reminder.enabled)void scheduleMotivation(reminder,afterDomain).catch(e=>console.warn('CorXP rappel',e));
   };
-  const beginEdit=(entry:ActivityEntry)=>{
-    setSessionInfo(null);setEditingEntry(entry);go('entry');
+  const beginEdit=(entry:ActivityEntry,itemId:string)=>{
+    saveDraft('musculation-active-edit',{entryId:entry.id,itemId});
+    setSessionInfo(null);setEditingEntry(entry);setEditingItemId(itemId);go('entry');
+  };
+  const repeatSession=(session:DaySession)=>{
+    const start=()=>{
+      clearDraft('musculation-active-edit');
+      saveDraft('musculation-draft',copyExercises(session.entries.flatMap(entry=>entry.items)));
+      setEditingEntry(null);setEditingItemId(null);setSessionInfo(null);go('entry');
+    };
+    if(loadDraft<unknown[]>('musculation-draft')?.length)Alert.alert('Remplacer la saisie en cours ?',
+      'La séance choisie remplacera les exercices non enregistrés.',[
+        {text:'Conserver',style:'cancel'},{text:'Remplacer',style:'destructive',onPress:start}]);
+    else start();
   };
   const cancelEntry=()=>{
     const wasEditing=!!editingEntry;
+    clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
     setEditingEntry(null);go(wasEditing?'dashboard':'domain');
   };
-  const removeEntry=(entry:ActivityEntry)=>{
-    Alert.alert('Supprimer cette saisie ?', 'Les séries, performances et XP seront recalculées. Cette action est irréversible.',[
+  const removeExercise=(entry:ActivityEntry,itemId:string)=>{
+    Alert.alert('Supprimer cet exercice ?', 'Ses séries et XP seront retirées de la séance.',[
       {text:'Conserver',style:'cancel'},
       {text:'Supprimer',style:'destructive',onPress:()=>{
-        try {
-          const next=entries.filter(e=>e.id!==entry.id);
+        try{
+          const changed={...entry,items:entry.items.filter(item=>item.id!==itemId)};
+          const next=changed.items.length?entries.map(e=>e.id===entry.id?changed:e):entries.filter(e=>e.id!==entry.id);
           calculateSummary(next);
-          deleteEntry(entry.id);
+          if(changed.items.length)updateEntry(changed);else deleteEntry(entry.id);
+          clearDraft(`musculation-edit-${entry.id}-${itemId}`);
           setEntries(next);
-          setSessionInfo(null);
+          if(editingEntry?.id===entry.id&&editingItemId===itemId){
+            setEditingEntry(null);setEditingItemId(null);clearDraft('musculation-active-edit');
+          }else if(editingEntry?.id===entry.id)setEditingEntry(changed);
+          setSessionInfo(groupSessions(calculateSummary(next)).find(day=>day.day===entry.localDay)??null);
           if(reminder.enabled)void scheduleMotivation(reminder,progressFromTotalXp(calculateSummary(next).domainXp).level)
             .catch(e=>console.warn('CorXP rappel',e));
-        } catch(e){Alert.alert('Suppression impossible',String(e))}
+        }catch(e){Alert.alert('Suppression impossible',String(e))}
       }}
     ]);
   };
@@ -394,19 +423,17 @@ export default function App(){
     <NavigationBar hidden />
     <View style={{paddingHorizontal:20,paddingTop:12,paddingBottom:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:p.line}}>
       <Pressable accessibilityLabel="Accueil" onPress={()=>go('home')}><Text style={{color:p.text,fontWeight:'900',fontSize:24}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
-      <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.raised,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><AvatarArt id={profile.avatar} size={44}/></Pressable>
+      {screen!=='entry'&&(editingEntry||loadDraft<unknown[]>('musculation-draft')?.length)?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
+      <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.secondary,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><AvatarArt id={profile.avatar} size={44}/></Pressable>
     </View>
     <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
       {screen!=='home'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:16}}>
         <Action p={p} small label="← Retour" onPress={()=>{
-          if(screen==='entry')Alert.alert('Annuler la saisie ?', 'Tes modifications non enregistrées seront perdues.', [
-            {text:'Continuer',style:'cancel'},
-            {text:'Annuler la saisie',style:'destructive',onPress:cancelEntry}
-          ]);
+          if(screen==='entry')go(editingEntry?'dashboard':'domain');
           else go(screen==='profile'||screen==='domain'||screen==='entretien'?'home':screen==='entretien-entry'||screen==='entretien-history'||screen==='entretien-catalog'||screen==='entretien-achievements'?'entretien':'domain');
         }}/>
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
-          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier la saisie':'Nouvelle saisie',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien','entretien-history':'Historique Entretien','entretien-catalog':'Activités Entretien','entretien-achievements':'Succès Entretien'}[screen]}
+          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier l’exercice':'Saisie en cours',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien','entretien-history':'Historique Entretien','entretien-catalog':'Activités Entretien','entretien-achievements':'Succès Entretien'}[screen]}
         </Text>
         {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
       </View>:null}
@@ -467,8 +494,8 @@ export default function App(){
         {section('Avatar')}
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
           {([
-            ['warrior','Alex'],['mage','Camille'],['ranger','Noah'],
-            ['athlete','Léa'],['monk','Sacha'],['alchemist','Charlie']
+            ['shark','Requin'],['sheep','Petit mouton'],['fox','Renard'],
+            ['cat','Chat'],['panda','Panda'],['otter','Loutre'],['owl','Hibou'],['rabbit','Lapin'],['penguin','Manchot']
           ] as const).map(([id,label])=><Pressable key={id} onPress={()=>updateProfile({...profile,avatar:id})}
             style={({pressed})=>({width:'31%',alignItems:'center',padding:9,borderRadius:14,borderWidth:2,borderColor:profile.avatar===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card})}>
             <AvatarArt id={id} size={70}/><Text style={{color:p.text,fontSize:12,fontWeight:'700'}}>{label}</Text>
@@ -520,8 +547,8 @@ export default function App(){
         </View>
         <DomainSkills p={p} summary={summary}/>
       </View>:null}
-      {screen==='entry'?<EntryScreen key={editingEntry?.id??'new'} p={p} previous={entries.filter(e=>e.id!==editingEntry?.id)} favorites={profile.favorites} recents={recents}
-        bodyweightKg={editingEntry?.bodyweightKg??profile.weightKg} editing={editingEntry} onCommit={saveEntry} onCancel={cancelEntry}
+      {screen==='entry'?<EntryScreen key={entryDraftKey} draftKey={entryDraftKey} p={p} previous={entries.filter(e=>e.id!==editingEntry?.id)} favorites={profile.favorites} recents={recents}
+        bodyweightKg={editingEntry?.bodyweightKg??profile.weightKg} editing={editingEntry?{...editingEntry,items:editingEntry.items.filter(item=>item.id===editingItemId)}:null} onCommit={saveEntry} onCancel={cancelEntry}
         onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>:null}
       {screen==='exercises'?<View>
         <Text style={{color:p.muted,marginBottom:12}}>{EXERCISES.length} exercices · touche une ligne pour consulter les détails, ou l’étoile pour les favoris.</Text>
@@ -534,6 +561,7 @@ export default function App(){
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
+    {ready?<RestTimer p={p} entryVisible={screen==='entry'}/>:null}
     {screen==='entretien'?<Pressable onPress={()=>openEntretienEntry()} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
@@ -562,30 +590,28 @@ export default function App(){
         <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`}/>
         <Text style={{color:p.muted,marginBottom:10}}>{sessionInfo.entries.length} saisie(s) · {sessionInfo.exercises} exercices · {sessionInfo.sets} séries</Text>
         <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
-        {sessionInfo.entries.map((entry,i)=><View key={entry.id}>
-          <View style={{flexDirection:'row',alignItems:'center',marginTop:14,marginBottom:8}}>
-            <Text style={{flex:1,color:p.text,fontSize:17,fontWeight:'900'}}>
-              Saisie {i+1} · {new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
-            </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Modifier la saisie" hitSlop={8}
-              onPress={()=>beginEdit(entry)}
-              style={({pressed})=>({width:34,height:34,alignItems:'center',justifyContent:'center',borderRadius:9,backgroundColor:pressed?p.raised:'transparent'})}>
-              <SessionIcon kind="edit" color={p.muted}/>
+        <Action p={p} accent label="Saisir en partant de cette séance" onPress={()=>repeatSession(sessionInfo)}/>
+        {sessionInfo.entries.flatMap((entry,i)=>entry.items.map(item=><View key={item.id}
+          style={{borderBottomWidth:1,borderColor:p.line,paddingVertical:13}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+            <View style={{flex:1}}>
+              <Text style={{color:p.text,fontWeight:'800',fontSize:16}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
+              <Text style={{color:p.muted,fontSize:11,marginTop:3}}>Saisie {i+1} · {new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${getExercise(item.exerciseId)?.name}`} onPress={()=>beginEdit(entry,item.id)} style={{padding:10}}>
+              <SessionIcon kind="edit" color={p.accent}/>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Supprimer la saisie" hitSlop={8}
-              onPress={()=>removeEntry(entry)}
-              style={({pressed})=>({width:34,height:34,alignItems:'center',justifyContent:'center',borderRadius:9,backgroundColor:pressed?'#B52B3725':'transparent'})}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${getExercise(item.exerciseId)?.name}`} onPress={()=>removeExercise(entry,item.id)} style={{padding:10}}>
               <SessionIcon kind="delete" color="#D94A56"/>
             </Pressable>
           </View>
-          {entry.items.map(item=><Card p={p} key={item.id}>
-            <Text style={{color:p.text,fontWeight:'800',fontSize:16,marginBottom:8}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
-            {item.sets.map((set,index)=><Text key={set.id} style={{color:p.muted,marginBottom:4}}>
-              #{index+1} · {isTimedSet(set)?`${fmt(set.seconds/60)} min${set.intensity?' · '+({low:'basse',medium:'moyenne',high:'haute'}[set.intensity]):''}`:`${set.reps} reps × ${fmt(set.weightKg)} kg`}
-            </Text>)}
-          </Card>)}
-        </View>)}
+          {item.sets.map((set,index)=><Text key={set.id} style={{color:p.muted,marginTop:5}}>
+            #{index+1} · {isTimedSet(set)?`${fmt(set.seconds/60)} min${set.intensity?' · '+({low:'basse',medium:'moyenne',high:'haute'}[set.intensity]):''}`:`${set.reps} reps × ${fmt(set.weightKg)} kg`}
+          </Text>)}
+        </View>))}
+
       </View>:null}
     </ModalFrame>
   </SafeAreaView>;
 }
+

@@ -1,5 +1,6 @@
+import { PALETTES } from '../domain/themes';
 import React from 'react';
-import Svg, { Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Ellipse, Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import type { Contribution } from '../domain/musculation';
 import type { ExerciseKind } from '../domain/exercises';
 
@@ -82,44 +83,43 @@ export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='
   </Svg>;
 }
 
+const ANIMALS=['shark','sheep','fox','cat','panda','otter','owl','rabbit','penguin'];
 export function AvatarArt({id,size=56}:{id:string;size?:number}){
-  // IDs historiques conservés pour les profils déjà enregistrés.
-  const ids=['warrior','mage','ranger','athlete','monk','alchemist'];
-  const i=Math.max(0,ids.indexOf(id));
-  const skins=['#F2BD96','#D99570','#BD8061','#E3AC86','#C38C65','#F0C09B'];
-  const hair=['#B56B35','#A94829','#27252C','#252333','#593D2D','#D6A15E'];
-  const clothes=['#45658B','#C36D79','#424B61','#806C9B','#4D837B','#3B8C98'];
-  const backdrop=['#C4DFF1','#F6D1D1','#F6D9AA','#DAD2EF','#CFE8D5','#BFE9E5'];
-  const skin=skins[i],h=hair[i],shirt=clothes[i];
+  // Old saved IDs resolve to an animal without invalidating existing profiles.
+  const legacy=['warrior','mage','ranger','athlete','monk','alchemist','◆'];
+  const animal=ANIMALS.includes(id)?id:ANIMALS[Math.max(0,legacy.indexOf(id))%ANIMALS.length];
+  const i=ANIMALS.indexOf(animal);
+  const bg=['#B8E7F4','#E9D8F5','#F8DEAA','#D4E9CE','#D5E4F1','#F4D5C5','#DED5F5','#F5DCE3','#C5E8E8'][i];
+  const fur=['#6197B7','#F9F5EC','#DD843F','#B68CBF','#FBFAF5','#A77753','#A88158','#F5F0EC','#344C62'][i];
   return <Svg width={size} height={size} viewBox="0 0 100 100">
-    <Circle cx="50" cy="50" r="49" fill={backdrop[i]}/>
-    <Path d="M4 93 Q8 68 37 65 H63 Q91 68 96 93 V100 H4Z" fill={shirt}/>
-    <Path d="M43 58 H57 V74 Q50 83 43 74Z" fill={skin}/>
-    {i===3?<Path d="M22 37 Q17 10 50 9 Q81 10 78 36 L82 65 L70 69 L65 29 L35 29 L30 69 L18 65Z" fill={h}/>:null}
-    <Path d="M27 38 Q25 14 50 15 Q76 14 73 38 L70 55 Q63 69 50 69 Q37 69 30 55Z" fill={skin}/>
-    <Path d={i===1?'M25 39 Q18 11 41 11 Q65 0 76 24 L72 41 L63 25 Q48 38 28 33Z':i===4?'M23 35 Q25 13 43 14 Q62 7 76 30 L69 39 Q53 23 31 40Z':i===5?'M25 35 Q28 11 51 13 Q71 10 76 34 Q60 24 46 31 L28 42Z':'M25 39 Q20 14 45 13 Q68 9 76 32 L71 41 Q61 23 48 29 L29 41Z'} fill={h}/>
-    {i===4?<G><Rect x="31" y="42" width="17" height="12" rx="5" stroke="#333B43" strokeWidth="2" fill="none"/><Rect x="52" y="42" width="17" height="12" rx="5" stroke="#333B43" strokeWidth="2" fill="none"/><Path d="M48 47 H52" stroke="#333B43" strokeWidth="2"/></G>:null}
-    <Path d="M38 45 H44 M56 45 H62" stroke="#42322E" strokeWidth="3" strokeLinecap="round"/>
-    <Path d="M44 58 Q50 63 56 58" stroke="#A85F54" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
-    {i===2?<Path d="M37 59 Q50 75 63 59 Q58 77 50 78 Q42 77 37 59Z" fill={h}/>:null}
-    {i===0?<Path d="M19 76 L30 68 L35 88 M81 76 L70 68 L65 88" stroke="#D8E5EC" strokeWidth="5" fill="none"/>:null}
-    {i===3?<G><Path d="M20 41 Q12 50 20 63 M80 41 Q88 50 80 63" stroke="#F5F3F1" strokeWidth="8" fill="none"/><Rect x="13" y="43" width="10" height="20" rx="5" fill="#F5F3F1"/><Rect x="77" y="43" width="10" height="20" rx="5" fill="#F5F3F1"/></G>:null}
-    {i===4?<Path d="M19 18 Q49 2 79 18 L83 28 H17Z" fill="#39434A"/>:null}
-    {i===5?<Circle cx="69" cy="53" r="2.5" fill="#D7B562"/>:null}
+    <Circle cx="50" cy="50" r="49" fill={bg}/>
+    {animal==='shark'?<>
+      <Path d="M19 65 Q12 37 40 34 L57 9 L64 35 Q88 42 84 66 L97 77 L77 78 Q48 97 23 76 L7 79Z" fill={fur}/>
+      <Path d="M25 68 Q50 87 77 66 Q67 89 48 85 Q31 82 25 68Z" fill="#FFF9EB"/>
+      <Path d="M63 46 L67 55 M70 47 L74 56" stroke="#34556F" strokeWidth="2"/>
+      <Circle cx="35" cy="54" r="3" fill="#263646"/><Circle cx="58" cy="54" r="3" fill="#263646"/>
+      <Path d="M34 65 Q47 72 61 64 L57 72 L52 68 L47 74 L42 69 L38 72Z" fill="white"/>
+    </>:<>
+      {animal==='rabbit'?<><Ellipse cx="35" cy="26" rx="10" ry="24" fill={fur}/><Ellipse cx="65" cy="26" rx="10" ry="24" fill={fur}/><Path d="M35 11 V36 M65 11 V36" stroke="#E7B1BC" strokeWidth="7" strokeLinecap="round"/></>:null}
+      {['fox','cat','owl'].includes(animal)?<Path d="M20 50 L18 15 L43 35 H57 L82 15 L80 50Z" fill={fur}/>:null}
+      {['panda','otter'].includes(animal)?<><Circle cx="26" cy="33" r="13" fill={animal==='panda'?'#34414D':fur}/><Circle cx="74" cy="33" r="13" fill={animal==='panda'?'#34414D':fur}/></>:null}
+      {animal==='sheep'?<><Ellipse cx="23" cy="55" rx="15" ry="9" fill="#BFA58C"/><Ellipse cx="77" cy="55" rx="15" ry="9" fill="#BFA58C"/>{[25,40,55,70].map((x,j)=><Circle key={x} cx={x} cy={j%2?34:38} r="17" fill={fur}/>)}</>:null}
+      <Ellipse cx="50" cy="61" rx="33" ry="31" fill={fur}/>
+      {animal==='sheep'?<Ellipse cx="50" cy="64" rx="23" ry="25" fill="#C4AC95"/>:null}
+      {['fox','cat','otter'].includes(animal)?<Path d="M22 58 Q29 60 50 71 Q71 60 78 58 Q77 86 50 89 Q23 86 22 58Z" fill="#FFF1DC"/>:null}
+      {animal==='panda'?<><Ellipse cx="35" cy="55" rx="11" ry="14" fill="#34414D"/><Ellipse cx="65" cy="55" rx="11" ry="14" fill="#34414D"/></>:null}
+      {['owl','penguin'].includes(animal)?<><Ellipse cx="36" cy="59" rx="17" ry="23" fill="#FFF2D7"/><Ellipse cx="64" cy="59" rx="17" ry="23" fill="#FFF2D7"/></>:null}
+      <Circle cx="36" cy="57" r="3.5" fill={animal==='panda'?'#FFFFFF':'#293641'}/><Circle cx="64" cy="57" r="3.5" fill={animal==='panda'?'#FFFFFF':'#293641'}/>
+      {['owl','penguin'].includes(animal)?<Path d="M44 66 H56 L50 77Z" fill="#E6A54F"/>:<><Path d="M45 68 Q50 65 55 68 L50 73Z" fill="#755550"/><Path d="M50 73 V77 M41 77 Q50 85 59 77" stroke="#755550" strokeWidth="2" fill="none" strokeLinecap="round"/></>}
+      {animal==='cat'?<Path d="M12 65 L30 69 M11 73 H28 M70 69 L88 65 M72 73 H89" stroke="#755550" strokeWidth="1.5"/>:null}
+    </>}
   </Svg>;
 }
 
 export function ThemeArt({theme,size=100}:{theme:string;size?:number}){
   // Vignettes cohérentes : aperçu d'interface avec vrais contrastes de chaque palette.
-  const themes:Record<string,{bg:string;surface:string;accent:string;secondary:string;ink:string}>= {
-    dark:{bg:'#101322',surface:'#30374F',accent:'#B6A4FF',secondary:'#72C6D9',ink:'#F3F0FF'},
-    earth:{bg:'#F3EBDD',surface:'#FFF9ED',accent:'#B45E43',secondary:'#729A7C',ink:'#342E27'},
-    ocean:{bg:'#091B30',surface:'#17354C',accent:'#49D6C5',secondary:'#E7B66B',ink:'#E5F5FF'},
-    forest:{bg:'#10271D',surface:'#284B3C',accent:'#E8BD77',secondary:'#78B7A5',ink:'#E9F7E8'},
-    ember:{bg:'#251517',surface:'#493039',accent:'#E6BC7A',secondary:'#DD736A',ink:'#FFF0DE'},
-    neon:{bg:'#0A0A18',surface:'#25233C',accent:'#65E0DA',secondary:'#D98DEA',ink:'#F6EFFF'}
-  };
-  const t=themes[theme]??themes.dark;
+  const p=PALETTES[theme as keyof typeof PALETTES]??PALETTES.dark;
+  const t={bg:p.bg,surface:p.raised,accent:p.accent,secondary:p.secondary,ink:p.text};
   return <Svg width={size} height={size*0.68} viewBox="0 0 160 108">
     <Rect x="1" y="1" width="158" height="106" rx="12" fill={t.bg}/>
     <Rect x="11" y="10" width="138" height="15" rx="5" fill={t.surface}/>
@@ -213,3 +213,4 @@ export function PaperTexture({size=110}:{size?:number}){
     {[8,21,39,65,87,99].map((x,i)=><Circle key={i} cx={x} cy={(x*7)%100} r="1.7" fill="#B45E43" opacity={0.25}/>)}
   </Svg>;
 }
+
