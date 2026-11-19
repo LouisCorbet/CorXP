@@ -4,6 +4,7 @@ import { type ActivityEntry, type EntryExercise, type StrengthSet, type TimedSet
 import { type Exercise, getExercise } from '../domain/exercises';
 import { Action, ExercisePicker, type UiPalette } from './ExercisePicker';
 import { ExerciseArt } from './Art';
+import { LOAD_CONVENTIONS } from '../domain/exerciseReferences';
 import { lastExerciseSets } from '../domain/entryDraft';
 import { loadDraft, saveDraft } from '../data/draftStore';
 
@@ -52,7 +53,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
       .flatMap(e=>e.items.slice().reverse()).find(i=>i.exerciseId===ex.id&&i.sets.length);
     const prior=(current??recent)?.sets.at(-1);
     if(ex.kind==='cardio'||ex.kind==='timed')return {id:newId(),seconds:prior&&isTimedSet(prior)?prior.seconds:60,...(ex.kind==='cardio'?{intensity:prior&&isTimedSet(prior)?(prior.intensity??'medium'):'medium'}:{})} as TimedSet;
-    return {id:newId(),reps:prior&&!isTimedSet(prior)?prior.reps:10,weightKg:prior&&!isTimedSet(prior)?prior.weightKg:ex.kind==='bodyweight'?0:20};
+    return {id:newId(),reps:prior&&!isTimedSet(prior)?prior.reps:10,weightKg:prior&&!isTimedSet(prior)?prior.weightKg:ex.kind==='bodyweight'?0:ex.reference.value};
   };
   const addExercise=(ex:Exercise)=>{
     setItems(old=>[...old,{id:newId(),exerciseId:ex.id,sets:lastExerciseSets(previous,ex.id)??[defaultSet(ex)]}]);
@@ -110,6 +111,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
           <ExerciseArt id={ex.id} label={ex.name} kind={ex.kind} size={51} accent={p.accent} ink={p.text}/>
           <View style={{flex:1}}><Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{ex.name}</Text>
             <Text style={{color:p.accent,fontSize:12,fontWeight:'900',marginTop:3}}>+{xpForItem(item).toLocaleString('fr-FR',{maximumFractionDigits:2})} XP</Text>
+            {ex.reference.unit==='kg'?<Text style={{color:p.muted,fontSize:11,marginTop:3}}>{LOAD_CONVENTIONS[ex.reference.convention]} · réf. {ex.reference.value} kg</Text>:null}
             {ex.kind==='bodyweight'?<Text style={{color:p.muted,fontSize:11}}>Charge : {Math.round(bodyweightKg*(ex.bodyweightFraction??1)*10)/10} kg de poids corporel + lest</Text>:null}
           </View>
           <Pressable onPress={()=>onToggleFavorite(ex.id)} style={{padding:6}}><Text style={{color:p.accent,fontSize:23}}>{favorites.includes(ex.id)?'★':'☆'}</Text></Pressable>

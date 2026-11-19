@@ -22,7 +22,7 @@
 ### Progression
 - XP nécessaires du niveau n vers n+1 : `100 * n ** (1.01 + 2.627 / ln(n + 1))`, n >= 1. Niveaux non plafonnés ; cumuls XP conservés.
 - Force de référence de 15 groupes musculaires en kg : pectoraux 75 ; épaules 40 ; dorsaux 70 ; trapèzes 65 ; lombaires 60 ; biceps 30 ; triceps 35 ; avant-bras 25 ; abdominaux 35 ; obliques 25 ; fessiers 110 ; quadriceps 100 ; ischio-jambiers 55 ; adducteurs 50 ; mollets 75. Total = 850 ; valeurs **conventionnelles de gameplay**, non masses anatomiques.
-- Pour une série avec charge/répétitions : XP musculaire du muscle m = `(charge_kg * reps / 100) * contribution_m / (reference_m / 850)` ; contribution en fraction (0..1). XP de domaine pratique = somme des XP musculaires, arrondie une fois en fin de saisie. Ne pas normaliser une seconde fois.
+- Règles XP v2 : chaque exercice de force a une charge de référence et une convention de saisie obligatoires. Base = `(charge_effective / reference_exercice) * reps * 8.5`. XP du muscle m = `base * (part_m / part_principal) * (reference_musculaire_principal / reference_musculaire_m)`. À même charge relative et même nombre de répétitions, le muscle principal reçoit le même crédit. Chaque muscle est arrondi au centième, puis le domaine additionne les résultats. Voir [EXERCISE_REFERENCES.md](EXERCISE_REFERENCES.md) pour les 82 références et les exemples. Les données brutes de l’historique sont conservées et les XP recalculées.
 - Pour les exercices au poids de corps : charge effective = `poids utilisateur * fraction_de_poids_de_corps + lest - assistance`, bornée à zéro ; tractions 100 %, pompes 60 % (ajustables/versionnés).
 - Cardio : `100 XP / min * intensite`, intensité basse 0,5, moyenne 1, haute 1,5. Chaque activité cardio répartit son XP de base entre Cardio (majoritaire) et des groupes musculaires (minoritaires). **Les coefficients exacts des contributions cardio aux XP musculaires restent à calibrer** ; jamais d’application aveugle des multiplicateurs 850/référence à une minute d’effort.
 - Gainage : saisie temporelle. **Taux XP/minute à calibrer**, distinct du cardio.
@@ -49,3 +49,4 @@
 - Lot 3 : saisie persistante, minuterie, pavé numérique, XP et succès.
 - Lot 4 : historique, records, illustrations et camemberts.
 - Livraison sur branches de fonctionnalité, revue avant fusion dans `main`.
+

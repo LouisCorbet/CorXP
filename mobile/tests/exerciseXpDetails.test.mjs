@@ -6,12 +6,13 @@ import { MUSCLE_REFERENCE_KG, REFERENCE_TOTAL_KG, xpForWeightedSet } from '../sr
 
 test('les détails affichés suivent les pondérations exactes du développé couché',()=>{
   const d=exerciseXpDetails(getExercise('dc-barre'),70);
-  const expected=xpForWeightedSet(50,10,getExercise('dc-barre').contributions);
-  assert.equal(d.baseXp,5);assert.equal(d.domainXp,expected.domainXp);
+  const ex=getExercise('dc-barre');
+  const expected=xpForWeightedSet(75,10,ex.contributions,ex.reference.value,ex.dominant);
+  assert.equal(d.weightKg,75);assert.equal(d.baseXp,85);assert.equal(d.domainXp,expected.domainXp);
   for(const row of d.rows){
     assert.equal(row.referenceKg,MUSCLE_REFERENCE_KG[row.skill]);
-    assert.equal(row.multiplier,REFERENCE_TOTAL_KG/row.referenceKg);
-    assert.equal(row.xp,Math.round(d.baseXp*row.percent/100*row.multiplier*100)/100);
+    assert.equal(row.muscleMultiplier,MUSCLE_REFERENCE_KG.pectoraux/row.referenceKg);
+    assert.equal(row.xp,Math.round(d.baseXp*row.shareRatio*row.muscleMultiplier*100)/100);
     assert.equal(row.xp,expected.skills[row.skill]);
   }
   assert.equal(d.domainXp,Math.round(d.rows.reduce((sum,r)=>sum+r.xp,0)*100)/100);
@@ -31,7 +32,7 @@ test('cardio et gainage expliquent la durée sans appliquer les coefficients de 
   for(const d of [cardio,gainage]){
     assert.equal(d.weighted,false);assert.equal(d.minutes,1);assert.equal(d.baseXp,100);
     assert.equal(d.domainXp,100);
-    for(const row of d.rows){assert.equal(row.referenceKg,null);assert.equal(row.multiplier,1);assert.equal(row.xp,row.percent)}
+    for(const row of d.rows){assert.equal(row.referenceKg,null);assert.equal(row.muscleMultiplier,1);assert.equal(row.xp,row.percent)}
   }
   assert.equal(cardio.intensity,'medium');
 });

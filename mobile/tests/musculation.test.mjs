@@ -10,11 +10,11 @@ test('courbe retenue et premier niveau', () => {
   assert.ok(xpToNextLevel(11) > xpToNextLevel(10));
 });
 test('références musculaires', () => assert.equal(REFERENCE_TOTAL_KG, 850));
-test('exemple pondéré DC 100 kg une répétition', () => {
-  const x = xpForWeightedSet(100, 1, { pectoraux: 90, triceps: 10 });
-  assert.equal(x.skills.pectoraux, 10.2);
-  assert.equal(x.skills.triceps, 2.43);
-  assert.equal(x.domainXp, 12.63);
+test('exemple normalisé à la référence : crédit principal et secondaire', () => {
+  const x = xpForWeightedSet(100, 1, { pectoraux: 90, triceps: 10 }, 100, 'pectoraux');
+  assert.equal(x.skills.pectoraux, 8.5);
+  assert.equal(x.skills.triceps, 2.02);
+  assert.equal(x.domainXp, 10.52);
 });
 test('pompes et tractions utilisent une fraction du poids corporel', () => {
   assert.equal(effectiveBodyweightKg(70, .6), 42);
@@ -42,3 +42,4 @@ test('catalogue cohérent : IDs uniques, pourcentages 100, dominant réel', () =
   assert.equal(getExercise('gainage-planche')?.kind,'timed');
   assert.ok(EXERCISES.length >= 75);
 });
+

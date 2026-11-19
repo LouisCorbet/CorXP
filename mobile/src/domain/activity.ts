@@ -1,5 +1,5 @@
 import { EXERCISES, getExercise } from './exercises';
-import { addAchievementReward, effectiveBodyweightKg, progressFromTotalXp, xpForCardio, xpForWeightedSet, type Skill, type XpBreakdown } from './musculation';
+import { addAchievementReward, effectiveBodyweightKg, progressFromTotalXp, xpForCardio, xpForWeightedSet, type Muscle, type Skill, type XpBreakdown } from './musculation';
 
 export type StrengthSet = { id: string; reps: number; weightKg: number };
 export type TimedSet = { id: string; seconds: number; intensity?: 'low'|'medium'|'high' };
@@ -53,14 +53,15 @@ export function calculateEntry(entry:ActivityEntry):XpBreakdown {
         const weight=exercise.kind==='bodyweight'
           ?effectiveBodyweightKg(entry.bodyweightKg,exercise.bodyweightFraction??1,set.weightKg)
           :set.weightKg;
-        xp=xpForWeightedSet(weight,set.reps,exercise.contributions);
+        if(exercise.reference.unit!=='kg')throw new RangeError('Charge de référence manquante');
+        xp=xpForWeightedSet(weight,set.reps,exercise.contributions,exercise.reference.value,exercise.dominant as Muscle);
       }else{
         if(!isTimedSet(set)||!Number.isFinite(set.seconds)||set.seconds<=0)throw new RangeError('Durée invalide');
-        const minutes=set.seconds/60;
+        if(exercise.reference.unit!=='seconds')throw new RangeError('Durée de référence manquante');
+        const minutes=set.seconds/exercise.reference.value;
         if(exercise.kind==='cardio') xp=xpForCardio(minutes,set.intensity??'medium',exercise.contributions);
         else {
-          // Hypothèse V1 ajustable : 100 XP/min pour les mouvements chronométrés,
-          // sans multiplicateurs de force, puisque la charge n'est pas mesurée.
+          // 100 XP par durée de référence, sans charge fictive pour un exercice saisi en temps.
           const base=cents(100*minutes);
           xp={domainXp:base,skills:{}};
           for(const [skill,part] of Object.entries(exercise.contributions))
@@ -150,3 +151,4 @@ export function groupSessions(summary:Summary):DaySession[]{
 }
 export function nextLevelSummary(summary:Summary){ return progressFromTotalXp(summary.domainXp); }
 export function newId():string { return `${Date.now()}-${Math.random().toString(36).slice(2,11)}`; }
+

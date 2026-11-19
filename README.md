@@ -214,11 +214,12 @@ cd ..
 .\scripts\corxp.ps1
 ```
 
-Les exercices au poids du corps utilisent une fraction de masse corporelle (tractions 100 %, pompes 60 %). Cardio : basse 50 / moyenne 100 / haute 150 XP/min ; gainage : hypothèse V1 de 100 XP/min pour la saisie temporelle, à calibrer. Les proportions par exercice et les 15 références musculaires constituent des conventions de jeu et restent ajustables.
+Les exercices au poids du corps utilisent une fraction de masse corporelle (tractions 100 %, pompes 60 %). Cardio : basse 50 / moyenne 100 / haute 150 XP/min ; gainage : hypothèse V1 de 100 XP/min pour la saisie temporelle, à calibrer. Chaque exercice possède une référence obligatoire de charge ou de durée. Les XP de force sont normalisées par exercice pour équilibrer le crédit au muscle principal ; les proportions et les 15 références musculaires pondèrent les muscles secondaires. Voir [la grille complète et les conventions](docs/EXERCISE_REFERENCES.md). Les paramètres sont ajustables et l’historique brut est recalculé.
 
 ### Recalcul rétroactif
 
 Chaque saisie conserve sa date locale, son poids de corps au moment de la saisie, les exercices, les séries, poids/reps, durées et intensités. Les niveaux, les records et les succès sont dérivés de l'historique : changer les règles dans une version future recalculera automatiquement le résultat sans supprimer les entrées. Pour un recalcul après modification majeure, conserver les ID d'exercices et de succès stables.
 
 Voir aussi [les spécifications V1](docs/PRODUCT_V1.md).
+
 
