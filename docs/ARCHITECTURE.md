@@ -43,7 +43,7 @@ Le schéma produit n'est **pas figé ni migré** dans ce premier commit. Seule l
 ## Calcul XP
 
 - Seule la pratique génère de l'XP.
-- Pour une série de musculation : calcul normalisé par les 15 références de force, réduit par 100, selon les répartitions par exercice. Voir PRODUCT_V1.md.
+- Pour une série de musculation : domaine = 100 × volume / volume de référence de l’exercice, puis répartition proportionnelle exacte au centième. Le total du domaine ne dépend pas des allocations musculaires. Voir PRODUCT_V1.md et EXERCISE_REFERENCES.md.
 - Répartition en pourcentages entre compétences/muscles ; somme exacte des allocations = XP bruts, avec convention explicite d'arrondi.
 - Règles déterministes et versionnées, indépendantes du stockage/UI.
 - Les succès attestent une performance et sont déclenchés par les données ; leur récompense n’est appliquée qu’au domaine.
@@ -72,3 +72,4 @@ Prévoir UUID, dates de mutation et suppression logique, version de schéma, rep
 - La distribution hors Play Store peut entraîner des avertissements/limitations selon les appareils.
 
 Sources : https://docs.expo.dev/versions/v58.0.0/ ; https://docs.expo.dev/versions/latest/sdk/widgets/ ; https://docs.expo.dev/versions/latest/sdk/sqlite/
+

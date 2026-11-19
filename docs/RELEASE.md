@@ -13,7 +13,7 @@ Le menu comporte **trois options**.
 1. **Compiler et tester** : lance `scripts/build.ps1`, compile un build de développement et l'installe sur ton Android via ADB (USB ou Wi-Fi). **N'envoie rien sur le serveur.** Un serveur Metro peut être requis pour charger le code JavaScript.
 2. **Compiler et publier** : lance `scripts/publish.ps1`, lit la version du dépôt et calcule le changelog, compile une **nouvelle release signée** puis l'envoie sur ton serveur. **Ne réutilise pas le build de test.**
 
-3. **Compiler uniquement** : produit `dist/CorXP-0.1.30.apk` sans publication pour cette livraison.
+3. **Compiler uniquement** : produit `dist/CorXP-0.1.31.apk` sans publication pour cette livraison.
 
 Le build de test et la publication sont volontairement indépendants.
 
@@ -42,9 +42,9 @@ Lors de la première publication, le menu demande l'utilisateur/serveur SSH et l
 
 ## Version de la livraison
 
-La version visible est définie dans `mobile/package.json` : **0.1.30** pour cette livraison. Elle est utilisée par Expo, le menu de compilation (option 3) et la publication (option 2). Il n’y a pas de numéro à saisir dans le menu.
+La version visible est définie dans `mobile/package.json` : **0.1.31** pour cette livraison. Elle est utilisée par Expo, le menu de compilation (option 3) et la publication (option 2). Il n’y a pas de numéro à saisir dans le menu.
 
-Le code Android est indépendant du numéro visible : son minimum est `corxp.androidVersionCode` dans le même fichier (234 pour cette livraison). Les scripts prennent le maximum entre ce minimum et le nombre de commits Git ; la publication tient aussi compte du dernier code distant + 1. Une version affichée **0.1.30** peut ainsi remplacer **0.1.229** sans désinstaller l’application ni supprimer les données, à condition de garder la même signature.
+Le code Android est indépendant du numéro visible : son minimum est `corxp.androidVersionCode` dans le même fichier (237 pour cette livraison). Les scripts prennent le maximum entre ce minimum et le nombre de commits Git ; la publication tient aussi compte du dernier code distant + 1. Une version affichée **0.1.31** peut ainsi remplacer **0.1.229** sans désinstaller l’application ni supprimer les données, à condition de garder la même signature.
 
 Pour préparer une livraison ultérieure, modifier la version dans `mobile/package.json` et synchroniser `mobile/package-lock.json`. Le changelog reste construit depuis les commits postérieurs au dernier `sourceCommit` publié.
 

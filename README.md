@@ -199,7 +199,7 @@ La branche d'intégration `feat/corxp-v1-integration` contient une première app
 - Saisie multi-exercices avec séries répétées, boutons +/- et pavé numérique dédié, récupération 1/2/3 min, poids du corps, durées et intensité cardio. Bouton « Valider la saisie ».
 - Historique regroupant **toutes les saisies du même jour local** en séance, détail en modale, records par nombre exact de répétitions et durée.
 - Succès progressifs (métaux et pierres), déblocage automatique et bonus d'XP **au domaine uniquement** ; moteur de XP déterministe, réévalué à partir des données brutes.
-- SQLite exclusivement locale. La somme des XP de compétences peut différer de celle du domaine en raison de la normalisation et des récompenses.
+- SQLite exclusivement locale. La somme des XP musculaires égale les XP de pratique Musculation. Les récompenses de succès s’ajoutent uniquement au domaine.
 
 ### Tester sur le poste de développement
 
@@ -214,11 +214,12 @@ cd ..
 .\scripts\corxp.ps1
 ```
 
-Les exercices au poids du corps utilisent une fraction de masse corporelle (tractions 100 %, pompes 60 %). Cardio : basse 50 / moyenne 100 / haute 150 XP/min ; gainage : hypothèse V1 de 100 XP/min pour la saisie temporelle, à calibrer. Les proportions par exercice et les 15 références musculaires constituent des conventions de jeu et restent ajustables.
+Les exercices au poids du corps utilisent une fraction de masse corporelle (tractions 100 %, pompes 60 %). Cardio : basse 50 / moyenne 100 / haute 150 XP/min ; gainage : hypothèse V1 de 100 XP/min pour la saisie temporelle, à calibrer. Chaque exercice possède une référence obligatoire de charge ou de durée. Les étalons de force sont estimés pour un profil à 10 × 100 kg au DC. XP Musculation = 100 × (reps × charge effective) / (reps_ref × charge_ref), puis répartition proportionnelle entre muscles. Les anciennes pondérations par muscle sont supprimées. Voir [la grille complète et les conventions](docs/EXERCISE_REFERENCES.md). Les paramètres sont ajustables et l’historique brut est recalculé.
 
 ### Recalcul rétroactif
 
 Chaque saisie conserve sa date locale, son poids de corps au moment de la saisie, les exercices, les séries, poids/reps, durées et intensités. Les niveaux, les records et les succès sont dérivés de l'historique : changer les règles dans une version future recalculera automatiquement le résultat sans supprimer les entrées. Pour un recalcul après modification majeure, conserver les ID d'exercices et de succès stables.
 
 Voir aussi [les spécifications V1](docs/PRODUCT_V1.md).
+
 

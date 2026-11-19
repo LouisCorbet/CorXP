@@ -2,47 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EXERCISES, getExercise } from '../src/domain/exercises.ts';
 import { exerciseXpDetails } from '../src/domain/exerciseXpDetails.ts';
-import { MUSCLE_REFERENCE_KG, REFERENCE_TOTAL_KG, xpForWeightedSet } from '../src/domain/musculation.ts';
+import { xpForWeightedSet } from '../src/domain/musculation.ts';
 
-test('les détails affichés suivent les pondérations exactes du développé couché',()=>{
-  const d=exerciseXpDetails(getExercise('dc-barre'),70);
-  const expected=xpForWeightedSet(50,10,getExercise('dc-barre').contributions);
-  assert.equal(d.baseXp,5);assert.equal(d.domainXp,expected.domainXp);
-  for(const row of d.rows){
-    assert.equal(row.referenceKg,MUSCLE_REFERENCE_KG[row.skill]);
-    assert.equal(row.multiplier,REFERENCE_TOTAL_KG/row.referenceKg);
-    assert.equal(row.xp,Math.round(d.baseXp*row.percent/100*row.multiplier*100)/100);
-    assert.equal(row.xp,expected.skills[row.skill]);
+test('la fiche du DC décrit son étalon 10 × 100 et sa répartition 70/20/10',()=>{
+  const ex=getExercise('dc-barre'),d=exerciseXpDetails(ex,70);
+  const expected=xpForWeightedSet(100,10,ex.contributions,100,10);
+  assert.equal(d.weightKg,100);assert.equal(d.referenceRepetitions,10);assert.equal(d.domainXp,100);
+  for(const row of d.rows){assert.equal(row.xp,d.domainXp*row.percent/100);assert.equal(row.xp,expected.skills[row.skill])}
+  assert.equal(Math.round(d.rows.reduce((sum,r)=>sum+r.xp,0)*100)/100,d.domainXp);
+});
+test('la fiche du fly utilise 30 kg pour 10 répétitions',()=>{
+  const d=exerciseXpDetails(getExercise('fly-machine'),70);
+  assert.equal(d.weightKg,30);assert.equal(d.repetitions,10);assert.equal(d.domainXp,100);
+  assert.equal(d.rows.find(r=>r.skill==='pectoraux').xp,95);
+});
+test('exemple poids du corps : poids de profil actuel et étalon fixe distincts',()=>{
+  const ex=getExercise('pompes'),a=exerciseXpDetails(ex,70),b=exerciseXpDetails(ex,80);
+  assert.equal(a.weightKg,42);assert.equal(b.weightKg,48);assert.equal(a.fraction,.6);
+  assert.equal(a.exerciseReference.value,70);assert.equal(a.repetitions,10);
+  assert.equal(a.domainXp,60);assert.ok(b.domainXp>a.domainXp);
+});
+test('cardio et gainage : 100 XP par minute réparties directement',()=>{
+  for(const id of ['velo','gainage-planche']){
+    const d=exerciseXpDetails(getExercise(id),70);
+    assert.equal(d.weighted,false);assert.equal(d.minutes,1);assert.equal(d.domainXp,100);
+    for(const row of d.rows)assert.equal(row.xp,row.percent);
   }
-  assert.equal(d.domainXp,Math.round(d.rows.reduce((sum,r)=>sum+r.xp,0)*100)/100);
 });
-
-test('poids de corps : la charge de l’exemple suit le poids du profil et la fraction mobilisée',()=>{
-  const ex=getExercise('pompes');
-  const a=exerciseXpDetails(ex,70),b=exerciseXpDetails(ex,80);
-  assert.equal(a.weightKg,42);assert.equal(b.weightKg,48);
-  assert.equal(a.fraction,0.6);assert.equal(a.repetitions,10);
-  assert.ok(b.domainXp>a.domainXp);
-});
-
-test('cardio et gainage expliquent la durée sans appliquer les coefficients de force',()=>{
-  const cardio=exerciseXpDetails(getExercise('velo'),70);
-  const gainage=exerciseXpDetails(getExercise('gainage-planche'),70);
-  for(const d of [cardio,gainage]){
-    assert.equal(d.weighted,false);assert.equal(d.minutes,1);assert.equal(d.baseXp,100);
-    assert.equal(d.domainXp,100);
-    for(const row of d.rows){assert.equal(row.referenceKg,null);assert.equal(row.multiplier,1);assert.equal(row.xp,row.percent)}
-  }
-  assert.equal(cardio.intensity,'medium');
-});
-
-test('tous les exercices disposent d’un exemple valide, sans mutation du catalogue',()=>{
+test('toutes les fiches reflètent le moteur sans mutation du catalogue',()=>{
   const before=JSON.stringify(EXERCISES);
   for(const ex of EXERCISES){
-    const d=exerciseXpDetails(ex,73.5);
-    assert.ok(d.domainXp>0,ex.id);
+    const d=exerciseXpDetails(ex,73.5);assert.ok(d.domainXp>0,ex.id);
     assert.equal(d.rows.reduce((n,r)=>n+r.percent,0),100,ex.id);
-    assert.ok(d.rows.every(r=>Number.isFinite(r.xp)&&r.xp>=0),ex.id);
+    assert.equal(Math.round(d.rows.reduce((n,r)=>n+r.xp,0)*100)/100,d.domainXp,ex.id);
   }
   assert.equal(JSON.stringify(EXERCISES),before);
 });

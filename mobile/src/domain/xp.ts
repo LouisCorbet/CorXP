@@ -1,18 +1,6 @@
 export type AllocationRule = Readonly<{ skillId: string; percent: number }>;
 export type XpAllocation = Readonly<{ skillId: string; xp: number }>;
 
-// Le calcul de la musculation se fonde sur la charge et les répétitions.
-// La convention de charge pour les exercices au poids du corps sera définie plus tard.
-export function xpForSet(weightKg: number, repetitions: number): number {
-  if (!Number.isFinite(weightKg) || weightKg < 0) {
-    throw new RangeError('weightKg doit être un nombre positif ou nul');
-  }
-  if (!Number.isSafeInteger(repetitions) || repetitions < 1) {
-    throw new RangeError('repetitions doit être un entier strictement positif');
-  }
-  return Math.round(weightKg * repetitions * 100) / 100;
-}
-
 // Attributions en centi-XP : la somme conserve exactement le total après arrondi.
 // Les centi-XP restants sont attribués par plus fort reste, puis ID alphabétique.
 export function allocateXp(totalXp: number, rules: ReadonlyArray<AllocationRule>): XpAllocation[] {
@@ -45,3 +33,4 @@ export function allocateXp(totalXp: number, rules: ReadonlyArray<AllocationRule>
   }
   return units.map(unit => ({ skillId: unit.skillId, xp: unit.base / 100 }));
 }
+

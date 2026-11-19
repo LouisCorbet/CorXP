@@ -1,17 +1,14 @@
-/** Règles de progression déterministes de CorXP — version métier 1. */
+import { allocateXp } from './xp';
+/** Règles de progression déterministes de CorXP — version métier 3. */
 export const CURVE = { base: 100, k: 2.627, asymptote: 1.01 } as const;
-export const MUSCLE_REFERENCE_KG = {
-  pectoraux: 75, epaules: 40, dorsaux: 70, trapezes: 65, lombaires: 60,
-  biceps: 30, triceps: 35, avant_bras: 25, abdominaux: 35, obliques: 25,
-  fessiers: 110, quadriceps: 100, ischio_jambiers: 55, adducteurs: 50, mollets: 75
-} as const;
-export type Muscle = keyof typeof MUSCLE_REFERENCE_KG;
+export const MUSCLES=['pectoraux','epaules','dorsaux','trapezes','lombaires','biceps','triceps','avant_bras','abdominaux','obliques','fessiers','quadriceps','ischio_jambiers','adducteurs','mollets'] as const;
+export type Muscle=typeof MUSCLES[number];
 export type Skill = Muscle | 'cardio';
 export type Contribution = Partial<Record<Skill, number>>;
 export type Intensity = 'low' | 'medium' | 'high';
 export const INTENSITY = { low: 0.5, medium: 1, high: 1.5 } as const;
-export const RULES_VERSION = 1;
-export const REFERENCE_TOTAL_KG = Object.values(MUSCLE_REFERENCE_KG).reduce((a, b) => a + b, 0);
+export const RULES_VERSION = 3;
+export const XP_PER_REFERENCE_SET=100;
 export type XpBreakdown = { domainXp: number; skills: Partial<Record<Skill, number>> };
 
 export function xpToNextLevel(level: number): number {
@@ -35,7 +32,7 @@ function assertContributions(contributions: Contribution, allowCardio: boolean):
   const values = Object.entries(contributions);
   if (!values.length) throw new RangeError('Aucune contribution');
   const total = values.reduce((sum, [key, value]) => {
-    if (!(key in MUSCLE_REFERENCE_KG) && !(allowCardio && key === 'cardio')) throw new RangeError('Compétence inconnue');
+    if (!MUSCLES.includes(key as Muscle) && !(allowCardio && key === 'cardio')) throw new RangeError('Compétence inconnue');
     if (value === undefined || !Number.isFinite(value) || value < 0 || value > 100) throw new RangeError('Contribution invalide');
     return sum + value;
   }, 0);
@@ -43,16 +40,21 @@ function assertContributions(contributions: Contribution, allowCardio: boolean):
 }
 const centi = (value: number) => Math.round(value * 100) / 100;
 
-export function xpForWeightedSet(weightKg: number, repetitions: number, contributions: Contribution): XpBreakdown {
-  if (!Number.isFinite(weightKg) || weightKg < 0) throw new RangeError('Poids invalide');
-  if (!Number.isSafeInteger(repetitions) || repetitions < 1) throw new RangeError('Répétitions invalides');
-  assertContributions(contributions, false);
-  const skills: XpBreakdown['skills'] = {};
-  for (const [muscle, percent] of Object.entries(contributions)) {
-    const key = muscle as Muscle;
-    skills[key] = centi((weightKg * repetitions / 100) * (percent! / 100) * REFERENCE_TOTAL_KG / MUSCLE_REFERENCE_KG[key]);
-  }
-  return { skills, domainXp: centi(Object.values(skills).reduce((a, b) => a + (b ?? 0), 0)) };
+/** The domain is calculated first; muscles only receive a proportional allocation of it. */
+export function distributePracticeXp(domainXp:number,contributions:Contribution,allowCardio=false):XpBreakdown{
+  assertContributions(contributions,allowCardio);
+  const total=centi(domainXp);
+  const skills=Object.fromEntries(allocateXp(total,Object.entries(contributions).map(([skillId,percent])=>({skillId,percent:percent!})))
+    .map(row=>[row.skillId,row.xp])) as XpBreakdown['skills'];
+  return {domainXp:total,skills};
+}
+export function xpForWeightedSet(weightKg:number,repetitions:number,contributions:Contribution,referenceKg:number,referenceRepetitions:number):XpBreakdown {
+  if(!Number.isFinite(weightKg)||weightKg<0)throw new RangeError('Poids invalide');
+  if(!Number.isSafeInteger(repetitions)||repetitions<1)throw new RangeError('Répétitions invalides');
+  if(!Number.isFinite(referenceKg)||referenceKg<=0)throw new RangeError('Charge de référence invalide');
+  if(!Number.isSafeInteger(referenceRepetitions)||referenceRepetitions<1)throw new RangeError('Répétitions de référence invalides');
+  const total=XP_PER_REFERENCE_SET*(repetitions*weightKg)/(referenceRepetitions*referenceKg);
+  return distributePracticeXp(total,contributions);
 }
 
 export function effectiveBodyweightKg(bodyweightKg: number, fraction: number, addedKg = 0, assistedKg = 0): number {
@@ -68,12 +70,7 @@ export function xpForCardio(minutes: number, intensity: Intensity, contributions
   if (!(intensity in INTENSITY)) throw new RangeError('Intensité invalide');
   assertContributions(contributions, true);
   if (!contributions.cardio || contributions.cardio <= 50) throw new RangeError('Cardio doit être majoritaire');
-  const total = centi(100 * minutes * INTENSITY[intensity]);
-  const skills: XpBreakdown['skills'] = {};
-  for (const [skill, percent] of Object.entries(contributions)) {
-    skills[skill as Skill] = centi(total * percent! / 100);
-  }
-  return { domainXp: total, skills };
+  return distributePracticeXp(XP_PER_REFERENCE_SET*minutes*INTENSITY[intensity],contributions,true);
 }
 
 /** Les succès ne créditent que le domaine. */
@@ -81,3 +78,4 @@ export function addAchievementReward(practice: XpBreakdown, newAchievementReward
   if (newAchievementRewards.some(x => !Number.isFinite(x) || x < 0)) throw new RangeError('Récompense invalide');
   return { skills: { ...practice.skills }, domainXp: centi(practice.domainXp + newAchievementRewards.reduce((a, b) => a + b, 0)) };
 }
+
