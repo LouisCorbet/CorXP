@@ -110,7 +110,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     {text:'Continuer la saisie',style:'cancel'},
     {text:'Annuler la saisie',style:'destructive',onPress:onCancel}
   ]);
-  return <View style={{gap:12,paddingTop:template?0:48}}>
+  return <View style={{gap:12}}>
     {template?<TextInput value={templateName} onChangeText={setTemplateName} placeholder="Nom de la saisie type"
       accessibilityLabel="Nom de la saisie type" placeholderTextColor={p.muted}
       style={{color:p.text,backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12}}/>:null}
