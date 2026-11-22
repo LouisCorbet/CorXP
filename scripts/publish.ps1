@@ -57,7 +57,8 @@ try {
 
     . (Join-Path $PSScriptRoot 'release-version.ps1')
     $previousCode = if ($previous) { [int]$previous.versionCode } else { 0 }
-    $release = Get-CorxpReleaseVersion -RepoRoot $root -PreviousVersionCode $previousCode
+    $previousVersion = if ($previous) { [string]$previous.version } else { '' }
+    $release = Get-CorxpReleaseVersion -RepoRoot $root -PreviousVersionCode $previousCode -PreviousVersion $previousVersion
     $version = $release.Version
     $code = $release.VersionCode
     $sections = [ordered]@{
