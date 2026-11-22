@@ -1,3 +1,4 @@
+import { SkillTotalXpBar, SkillXpSwitch } from './src/components/SkillXpComparison';
 import { ChallengePanel, formatMultiplier } from './src/components/ChallengePanel';
 import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -116,6 +117,8 @@ const SKILL_GROUPS:readonly {name:string;skills:Skill[]}[]=[
 ];
 function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
   const [mode,setMode]=useState<'list'|'pie'>('list');
+  const [showTotalXp,setShowTotalXp]=useState(false);
+  const maxSkillXp=Math.max(0,...skills.map(skill=>summary.skills[skill]??0));
   const pieTotal=skills.reduce((n,m)=>n+(summary.skills[m]??0),0);
   const pie=Object.fromEntries(skills.map(m=>[m,pieTotal?100*(summary.skills[m]??0)/pieTotal:0]));
   return <View>
@@ -123,6 +126,7 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
       <Text style={{color:p.text,fontSize:19,fontWeight:'900'}}>Compétences</Text>
       <View style={{flexDirection:'row'}}><Action p={p} small label="Liste" accent={mode==='list'} onPress={()=>setMode('list')}/><Action p={p} small label="Camembert" accent={mode==='pie'} onPress={()=>setMode('pie')}/></View>
     </View>
+    {mode==='list'?<SkillXpSwitch p={p} total={showTotalXp} onChange={setShowTotalXp}/>:null}
     {mode==='list'?SKILL_GROUPS.map(group=><Card key={group.name} p={p}>
       <Text style={{color:p.accent,fontWeight:'900',fontSize:16,marginBottom:12}}>{group.name}</Text>
       {group.skills.map(skill=>{
@@ -132,7 +136,7 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
             <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{titleCase(skill)}</Text>
             <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>Niv. {level.level}</Text>
           </View>
-          <Progress xp={value} p={p} compact/>
+          {showTotalXp?<SkillTotalXpBar xp={value} maxXp={maxSkillXp} p={p}/>:<Progress xp={value} p={p} compact/>}
         </View>;
       })}
     </Card>):<Card p={p}>

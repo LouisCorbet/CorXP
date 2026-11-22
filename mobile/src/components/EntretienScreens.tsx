@@ -1,3 +1,4 @@
+import { SkillTotalXpBar, SkillXpSwitch } from './SkillXpComparison';
 import React,{useState} from 'react';
 import {AchievementArt} from './Art';
 import {Alert,Modal,Pressable,Text,TextInput,View} from 'react-native';
@@ -64,7 +65,9 @@ function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalett
  </Pressable>;
 }
 export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{p:UiPalette;entries:EntretienEntry[];onHistory:()=>void;onAchievements:()=>void;onCatalog:()=>void}){
+ const [showTotalXp,setShowTotalXp]=useState(false);
  const summary=calculateEntretien(entries),progress=entretienProgress(summary.domainXp);
+ const maxSkillXp=Math.max(0,...ENTRETIEN_SKILLS.map(skill=>summary.skills[skill]));
  const shortcuts=[['Historique','▤',onHistory],['Succès','✦',onAchievements],['Activités','◆',onCatalog]] as const;
  return <View>
   <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
@@ -84,13 +87,14 @@ export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{
    </Pressable>)}
   </View>
   <Text style={{color:p.text,fontSize:19,fontWeight:'900',marginBottom:10}}>Compétences</Text>
+  <SkillXpSwitch p={p} total={showTotalXp} onChange={setShowTotalXp}/>
   <View style={{backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:16,padding:14}}>
    {ENTRETIEN_SKILLS.map((skill,index)=><View key={skill} style={{marginBottom:index===ENTRETIEN_SKILLS.length-1?0:15}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
      <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{ENTRETIEN_LABELS[skill]}</Text>
      <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>Niv. {entretienProgress(summary.skills[skill]).level}</Text>
     </View>
-    <EntretienProgressBar xp={summary.skills[skill]} p={p}/>
+    {showTotalXp?<SkillTotalXpBar xp={summary.skills[skill]} maxXp={maxSkillXp} p={p}/>:<EntretienProgressBar xp={summary.skills[skill]} p={p}/>}
    </View>)}
   </View>
  </View>;
