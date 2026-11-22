@@ -6,7 +6,7 @@ export function SkillXpSwitch({total,onChange,p}:{
   total:boolean;onChange:(total:boolean)=>void;p:UiPalette;
 }){
   return <View style={{flexDirection:'row',alignSelf:'flex-start',borderRadius:10,backgroundColor:p.raised,padding:3,marginBottom:10}}>
-    {(['Niveau en cours','XP cumulées'] as const).map((label,index)=>{
+    {(['Niveau en cours','Top compétences'] as const).map((label,index)=>{
       const selected=total===(index===1);
       return <Pressable key={label} accessibilityRole="button" accessibilityState={{selected}}
         onPress={()=>onChange(index===1)} style={{paddingVertical:8,paddingHorizontal:12,borderRadius:7,backgroundColor:selected?p.accent:'transparent'}}>

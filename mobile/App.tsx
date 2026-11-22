@@ -120,6 +120,10 @@ const SKILL_GROUPS:readonly {name:string;skills:Skill[]}[]=[
 function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
   const [mode,setMode]=useState<'list'|'pie'>('list');
   const [showTotalXp,setShowTotalXp]=useState(false);
+  const skillGroups=showTotalXp?[{
+    name:'',skills:SKILL_GROUPS.flatMap(group=>group.skills)
+      .sort((a,b)=>(summary.skills[b]??0)-(summary.skills[a]??0)),
+  }]:SKILL_GROUPS;
   const maxSkillXp=Math.max(0,...skills.map(skill=>summary.skills[skill]??0));
   const pieTotal=skills.reduce((n,m)=>n+(summary.skills[m]??0),0);
   const pie=Object.fromEntries(skills.map(m=>[m,pieTotal?100*(summary.skills[m]??0)/pieTotal:0]));
@@ -129,8 +133,8 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
       <View style={{flexDirection:'row'}}><Action p={p} small label="Liste" accent={mode==='list'} onPress={()=>setMode('list')}/><Action p={p} small label="Camembert" accent={mode==='pie'} onPress={()=>setMode('pie')}/></View>
     </View>
     {mode==='list'?<SkillXpSwitch p={p} total={showTotalXp} onChange={setShowTotalXp}/>:null}
-    {mode==='list'?SKILL_GROUPS.map(group=><Card key={group.name} p={p}>
-      <Text style={{color:p.accent,fontWeight:'900',fontSize:16,marginBottom:12}}>{group.name}</Text>
+    {mode==='list'?skillGroups.map(group=><Card key={group.name||'top'} p={p}>
+      {group.name?<Text style={{color:p.accent,fontWeight:'900',fontSize:16,marginBottom:12}}>{group.name}</Text>:null}
       {group.skills.map(skill=>{
         const value=summary.skills[skill]??0,level=progressFromTotalXp(value);
         return <View key={skill} style={{marginBottom:10}}>

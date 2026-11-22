@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.2.1",
+    "changes": [
+      "La vue Top compétences classe les compétences de Musculation et d’Entretien par XP cumulées décroissantes."
+    ]
+  },
+  {
     "version": "0.2.0",
     "changes": [
       "Défis Musculation de 24 h et de 7 jours, avec 52 défis par durée, progression, validation, historique et multiplicateurs d’XP cumulables sur leurs fenêtres.",
