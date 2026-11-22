@@ -48,7 +48,7 @@ const texts=node=>!node?[]:Array.isArray(node)?node.flatMap(texts):typeof node==
 
 test('le chrono reste sur une ligne de 40 px, sans texte explicatif',()=>{
   const h=harness();const tree=h.render(true);
-  assert.equal(tree.props.style.height,40);assert.equal(tree.props.style.flexDirection,'row');
+  assert.equal(tree.props.style.width,'100%');assert.equal(tree.props.style.height,40);assert.equal(tree.props.style.flexDirection,'row');
   assert.deepEqual(texts(tree),['0:00','+1 min','+30 s','Reset']);
   assert.equal(tree.props.onMoveShouldSetPanResponderCapture,undefined);
   assert.equal(h.render(false),null);

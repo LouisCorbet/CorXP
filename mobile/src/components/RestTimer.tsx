@@ -87,7 +87,7 @@ export function RestTimer({p,timer,inline}:{p:UiPalette;timer:ReturnType<typeof 
     setExpanded(true);
   };
   return <View {...(inline?{}:gestures.current.panHandlers)} style={{
-    ...(inline?{alignSelf:'flex-start' as const,width:expandedWidth}:{position:'absolute' as const,left:x,top:y,width:timerWidth,zIndex:50,elevation:12}),
+    ...(inline?{width:'100%' as const}:{position:'absolute' as const,left:x,top:y,width:timerWidth,zIndex:50,elevation:12}),
     height:HEIGHT,backgroundColor:p.card,borderColor:p.accent,borderWidth:1,borderRadius:12,
     paddingHorizontal:compact?5:8,flexDirection:'row',alignItems:'center',gap:4}}>
     <Pressable accessibilityRole={!inline?'button':undefined} accessibilityLabel={compact?'Déplier le minuteur':inline?'Temps de repos':'Replier le minuteur'}
