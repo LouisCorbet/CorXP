@@ -3,7 +3,7 @@ import { ChallengePanel, formatMultiplier } from './src/components/ChallengePane
 import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line } from 'react-native-svg';
-import { Alert, Animated, AppState, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, AppState, BackHandler, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -251,8 +251,10 @@ export default function App(){
       if(currentChallenges!==savedChallenges)saveChallenges(currentChallenges);
       setChallenges(currentChallenges);
       const editTarget=loadDraft<{entryId:string;itemId:string}>('musculation-active-edit');
-      const savedEdit=savedEntries.find(entry=>entry.id===editTarget?.entryId&&entry.items.some(item=>item.id===editTarget.itemId));
-      if(savedEdit&&editTarget){setEditingEntry(savedEdit);setEditingItemId(editTarget.itemId);}
+      if(editTarget){
+        clearDraft(`musculation-edit-${editTarget.entryId}-${editTarget.itemId}`);
+        clearDraft('musculation-active-edit');
+      }
       setReminder(loadReminder());ensureEntretienSchema();setEntretienEntries(listEntretienEntries());setEntretienFavorites(listEntretienFavorites());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
@@ -327,7 +329,23 @@ export default function App(){
       setProfile(next);
     }catch(e){console.error('CorXP profile save',e);Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
-  const go=(s:Screen)=>setScreen(s);
+  const go=(next:Screen)=>{
+    if(screen==='entry'&&next!=='entry'&&editingEntry){
+      clearDraft(entryDraftKey);
+      clearDraft('musculation-active-edit');
+      setEditingEntry(null);
+      setEditingItemId(null);
+    }
+    setScreen(next);
+  };
+  useEffect(()=>{
+    if(screen!=='entry'||!editingEntry)return;
+    const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
+      go('dashboard');
+      return true;
+    });
+    return ()=>subscription.remove();
+  },[screen,editingEntry,entryDraftKey]);
   const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
   const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
   const openEntretienEntry=(task?:EntretienTask,editing?:EntretienEntry)=>{setEntretienSelected(task??null);setEntretienEditing(editing??null);go('entretien-entry');};
@@ -420,8 +438,6 @@ export default function App(){
     }
     setChallenges(nextChallenges);
     setEntries(next);
-    clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
-    setEditingEntry(null);
     go(editingEntry?'dashboard':'domain');
     musculationCelebrations(updated);
   };
@@ -443,7 +459,6 @@ export default function App(){
     const start=()=>{
       try{
         prepareEntryDraft(template.items,template.id);
-        clearDraft('musculation-active-edit');
         setEditingEntry(null);setEditingItemId(null);
         go('entry');
       }catch(e){Alert.alert('Chargement impossible',String(e));}
@@ -460,7 +475,6 @@ export default function App(){
   };
   const repeatSession=(session:DaySession)=>{
     const start=()=>{
-      clearDraft('musculation-active-edit');
       prepareEntryDraft(session.entries.flatMap(entry=>entry.items));
       setEditingEntry(null);setEditingItemId(null);setSessionInfo(null);go('entry');
     };
@@ -470,10 +484,11 @@ export default function App(){
     else start();
   };
   const cancelEntry=()=>{
-    const wasEditing=!!editingEntry;
-    if(!wasEditing)clearDraft(ENTRY_TEMPLATE_SOURCE_KEY);
-    clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
-    setEditingEntry(null);go(wasEditing?'dashboard':'domain');
+    if(!editingEntry){
+      clearDraft(ENTRY_TEMPLATE_SOURCE_KEY);
+      clearDraft(ENTRY_DRAFT_KEY);
+    }
+    go(editingEntry?'dashboard':'domain');
   };
   const removeExercise=(entry:ActivityEntry,itemId:string)=>{
     Alert.alert('Supprimer cet exercice ?', 'Ses séries et XP seront retirées de la séance.',[
@@ -504,7 +519,7 @@ export default function App(){
     <NavigationBar hidden />
     <View style={{paddingHorizontal:20,paddingTop:12,paddingBottom:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:p.line}}>
       <Pressable accessibilityLabel="Accueil" onPress={()=>go('home')}><Text style={{color:p.text,fontWeight:'900',fontSize:24}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
-      {screen!=='entry'&&(editingEntry||loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length)?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
+      {screen!=='entry'&&loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
       <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.secondary,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><AvatarArt id={profile.avatar} size={44}/></Pressable>
     </View>
     <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
