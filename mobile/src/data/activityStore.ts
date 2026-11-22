@@ -1,10 +1,11 @@
+import { resolveColorMode } from '../domain/themes';
 import { copyExercises, ENTRY_DRAFT_KEY, ENTRY_TEMPLATE_SOURCE_KEY, type EntryTemplate } from '../domain/entryDraft';
 import { clearDraft, loadDraft, saveDraft } from './draftStore';
 import { EMPTY_CHALLENGES, type ChallengeState } from '../domain/challenges';
 import { initializeDatabase } from './database';
 import type { ActivityEntry, StoredProfile } from '../domain/activity';
 
-const defaults: StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
+const defaults: StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',colorMode:'dark',favorites:[]};
 export function ensureActivitySchema():void {
   const db=initializeDatabase();
   db.execSync(`
@@ -33,11 +34,14 @@ export function loadProfile():StoredProfile {
     if(Array.isArray(parsed))favorites=parsed.filter((v):v is string=>typeof v==='string');
   }catch{favorites=[];}
   const weight=Number(get('weight')??defaults.weightKg);
+  const theme=(['dark','earth','ocean','forest','ember','neon'].includes(get('theme')??'')
+    ? get('theme') as StoredProfile['theme'] : defaults.theme);
   return {
     name:get('name')??defaults.name,
     weightKg:Number.isFinite(weight)&&weight>0?weight:defaults.weightKg,
     avatar:get('avatar')??defaults.avatar,
-    theme:(['dark','earth','ocean','forest','ember','neon'].includes(get('theme')??'dark') ? (get('theme') as StoredProfile['theme']) : 'dark'),
+    theme,
+    colorMode:resolveColorMode(get('colorMode'),theme),
     favorites
   };
 }
@@ -48,7 +52,7 @@ export function saveProfile(profile:StoredProfile):void {
   db.withTransactionSync(()=>{
     for(const [key,value] of Object.entries({
       name:profile.name,weight:String(profile.weightKg),avatar:profile.avatar,
-      theme:profile.theme,favorites:JSON.stringify(profile.favorites)
+      theme:profile.theme,colorMode:profile.colorMode,favorites:JSON.stringify(profile.favorites)
     }))db.runSync('INSERT OR REPLACE INTO profile_settings(key,value) VALUES (?,?)',[key,value]);
   });
 }

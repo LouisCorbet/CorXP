@@ -70,7 +70,7 @@ export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{
  const maxSkillXp=Math.max(0,...ENTRETIEN_SKILLS.map(skill=>summary.skills[skill]));
  const shortcuts=[['Historique','▤',onHistory],['Succès','✦',onAchievements],['Activités','◆',onCatalog]] as const;
  return <View>
-  <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
+  <View style={{backgroundColor:p.highlight,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
     <EntretienArt skill="domain" accent={p.accent} size={52}/>
     <View style={{flex:1}}>

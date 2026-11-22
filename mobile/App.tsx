@@ -1,10 +1,11 @@
+import { paletteFor } from './src/domain/themes';
 import { openRestTimerOverlaySettings, syncRestTimerOverlay } from './src/services/restTimer';
 import { SkillTotalXpBar, SkillXpSwitch } from './src/components/SkillXpComparison';
 import { ChallengePanel, formatMultiplier } from './src/components/ChallengePanel';
 import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line } from 'react-native-svg';
-import { Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -21,8 +22,8 @@ import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
 import EntretienProgressWidget from './src/widgets/EntretienProgressWidget';
 import { globalProgressFromDomains } from './src/domain/globalProgress';
 import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
-import { Action, ExercisePicker, PALETTES, titleCase, type UiPalette } from './src/components/ExercisePicker';
-import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTexture, AvatarArt, ThemeArt } from './src/components/Art';
+import { Action, ExercisePicker, titleCase, type UiPalette } from './src/components/ExercisePicker';
+import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, AvatarArt, ThemeArt } from './src/components/Art';
 import { ExerciseXpDetails } from './src/components/ExerciseXpDetails';
 import { EntryScreen } from './src/components/EntryScreen';
 import { RestTimer } from './src/components/RestTimer';
@@ -35,7 +36,7 @@ import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, sa
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'templates'|'template-editor'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
-const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
+const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',colorMode:'dark',favorites:[]};
 const skills:Skill[]=[...MUSCLES,'cardio'];
 function Progress({xp,p,compact=false}:{xp:number;p:UiPalette;compact?:boolean}){
   const value=progressFromTotalXp(xp),percent=100*value.earnedInLevel/value.requiredForNext;
@@ -232,8 +233,7 @@ export default function App(){
   const entryDraftKey=editingEntry?`musculation-edit-${editingEntry.id}-${editingItemId}`:ENTRY_DRAFT_KEY;
   const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
   const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
-  // Always render with a valid palette, including when persisted theme data is stale.
-  const p=PALETTES[profile.theme] ?? PALETTES.dark;
+  const p=paletteFor(profile.theme,profile.colorMode);
   const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses]);
   const progress=progressFromTotalXp(summary.domainXp);
   const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
@@ -301,7 +301,7 @@ export default function App(){
       });
     }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
-  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme]);
+  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme,profile.colorMode]);
   useEffect(()=>{
     if(!ready)return;
     const refreshTimer=()=>void syncRestTimerOverlay(loadDraft<number>('rest-timer-deadline'));
@@ -556,8 +556,7 @@ export default function App(){
       </View>:null}
       {screen==='home'?<View>
         <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:undefined}/>
-        <Pressable onPress={()=>go('domain')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden',transform:[{scale:pressed?0.985:1}]})}>
-          {profile.theme==='earth'?<View pointerEvents="none" style={{position:'absolute',top:0,right:0,opacity:0.75}}><PaperTexture/></View>:null}
+        <Pressable onPress={()=>go('domain')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.highlight,borderColor:p.accent,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden',transform:[{scale:pressed?0.985:1}]})}>
           <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
             <DomainArt size={92} accent={p.accent} ink={p.text}/>
             <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Musculation</Text>
@@ -568,7 +567,7 @@ export default function App(){
           </View>
           <Progress xp={summary.domainXp} p={p}/>
         </Pressable>
-        <Pressable onPress={()=>go('entretien')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.card,borderColor:p.line,borderWidth:1,borderRadius:23,padding:20,marginTop:13,overflow:'hidden'})}>
+        <Pressable onPress={()=>go('entretien')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.highlight,borderColor:p.accent,borderWidth:1,borderRadius:23,padding:20,marginTop:13,overflow:'hidden'})}>
           <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
             <EntretienArt skill="domain" size={92} accent={p.accent}/>
             <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Entretien</Text>
@@ -618,15 +617,24 @@ export default function App(){
             <AvatarArt id={id} size={70}/><Text style={{color:p.text,fontSize:12,fontWeight:'700'}}>{label}</Text>
           </Pressable>)}
         </View>
-        {section('Thème')}
+        {section('Apparence')}
+        <Card p={p}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <Text style={{color:p.text,fontWeight:'800'}}>Mode {profile.colorMode==='dark'?'sombre':'clair'}</Text>
+            <Switch accessibilityLabel="Mode sombre" value={profile.colorMode==='dark'}
+              onValueChange={enabled=>updateProfile({...profile,colorMode:enabled?'dark':'light'})}
+              trackColor={{false:p.line,true:p.accent}} thumbColor={p.card}/>
+          </View>
+        </Card>
+        {section('Couleurs du thème')}
         <View style={{flexDirection:'row',flexWrap:'wrap'}}>
           {([
-            ['dark','Nuit'],['earth','Light organique'],['ocean','Océan'],['forest','Forêt'],
+            ['dark','Violet'],['earth','Terre'],['ocean','Océan'],['forest','Forêt'],
             ['ember','Braises'],['neon','Néon']
           ] as const).map(([id,label])=><View key={id} style={{width:'50%'}}>
             <Pressable onPress={()=>updateProfile({...profile,theme:id})}
               style={({pressed})=>({margin:4,padding:6,borderRadius:14,borderWidth:2,borderColor:profile.theme===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card,alignItems:'center'})}>
-              <ThemeArt theme={id} size={105}/>
+              <ThemeArt theme={id} mode={profile.colorMode} size={105}/>
               <Text style={{color:p.text,marginTop:5,fontWeight:'800'}}>{label}</Text>
             </Pressable>
           </View>)}
@@ -645,7 +653,7 @@ export default function App(){
       {screen==='entretien-achievements'?<EntretienAchievements p={p} entries={entretienEntries}/>:null}
       {screen==='entretien-entry'?<EntretienEntryScreen key={entretienEditing?.id??'new'} p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien} initialTask={entretienSelected} editing={entretienEditing}/>:null}
       {screen==='domain'?<View>
-        <View style={{backgroundColor:p.raised,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
+        <View style={{backgroundColor:p.highlight,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
             <DomainArt size={52} accent={p.accent} ink={p.text}/>
             <View style={{flex:1}}>

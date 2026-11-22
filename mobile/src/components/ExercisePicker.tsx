@@ -3,8 +3,8 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { EXERCISES, type Exercise } from '../domain/exercises';
 import { ExerciseArt, ZoneArt, MuscleArt } from './Art';
 
-import { PALETTES, type UiPalette } from '../domain/themes';
-export { PALETTES, type UiPalette };
+import type { UiPalette } from '../domain/themes';
+export type { UiPalette };
 export const ZONES:Record<string,string[]>={
   'Haut du corps':['pectoraux','epaules','dorsaux','trapezes','biceps','triceps','avant_bras'],
   Tronc:['abdominaux','obliques','lombaires'],
