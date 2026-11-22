@@ -1,6 +1,8 @@
+import { ChallengePanel, formatMultiplier } from './src/components/ChallengePanel';
+import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line } from 'react-native-svg';
-import { Alert, Animated, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, AppState, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -9,7 +11,7 @@ import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLES, type Skill } from './src/domain/musculation';
-import { ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
+import { loadChallenges, saveChallenges, ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
 import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
@@ -208,6 +210,7 @@ function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;on
 }
 
 export default function App(){
+  const [challenges,setChallenges]=useState(EMPTY_CHALLENGES);
   const [screen,setScreen]=useState<Screen>('home'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
@@ -221,7 +224,7 @@ export default function App(){
   const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   // Always render with a valid palette, including when persisted theme data is stale.
   const p=PALETTES[profile.theme] ?? PALETTES.dark;
-  const summary=useMemo(()=>calculateSummary(entries),[entries]);
+  const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses]);
   const progress=progressFromTotalXp(summary.domainXp);
   const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
   const entretienWidgetProgress=entretienProgress(entretienSummary.domainXp);
@@ -233,6 +236,10 @@ export default function App(){
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
       const savedEntries=listEntries();setEntries(savedEntries);
+      const savedChallenges=loadChallenges();
+      const currentChallenges=advanceChallenges(savedChallenges,savedEntries,loaded.weightKg,Date.now());
+      if(currentChallenges!==savedChallenges)saveChallenges(currentChallenges);
+      setChallenges(currentChallenges);
       const editTarget=loadDraft<{entryId:string;itemId:string}>('musculation-active-edit');
       const savedEdit=savedEntries.find(entry=>entry.id===editTarget?.entryId&&entry.items.some(item=>item.id===editTarget.itemId));
       if(savedEdit&&editTarget){setEditingEntry(savedEdit);setEditingItemId(editTarget.itemId);}
@@ -282,6 +289,19 @@ export default function App(){
     }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
   },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme]);
+  useEffect(()=>{
+    if(!ready)return;
+    const refresh=()=>{
+      const next=advanceChallenges(challenges,entries,profile.weightKg,Date.now());
+      if(next===challenges)return;
+      try{saveChallenges(next);setChallenges(next);}
+      catch(e){console.warn('CorXP défis',e);}
+    };
+    const nextExpiry=Math.min(...Object.values(challenges.active).map(window=>window.endsAt));
+    const timer=setTimeout(refresh,Math.max(0,nextExpiry-Date.now()));
+    const subscription=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
+    return ()=>{clearTimeout(timer);subscription.remove();};
+  },[ready,challenges,entries,profile.weightKg]);
   // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
   // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
   useEffect(()=>{
@@ -343,10 +363,7 @@ export default function App(){
     setReminder(next);
     Alert.alert('Rappels enregistrés',next.enabled?'Notifications programmées pour les jours sélectionnés.':'Notifications désactivées.');
   };
-  const saveEntry=(submitted:ActivityEntry)=>{
-    const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):submitted;
-    const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
-    const updated=calculateSummary(next);
+  const musculationCelebrations=(updated:Summary)=>{
     const items:{key:string;title:string;details:string[]}[]=[];
     const beforeDomain=progressFromTotalXp(summary.domainXp).level;
     const afterDomain=progressFromTotalXp(updated.domainXp).level;
@@ -366,14 +383,34 @@ export default function App(){
       if(achievement)items.push({key:`achievement-${unlocked.id}`,title:'Succès débloqué !',
         details:[achievement.title,achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]});
     }
-    if(editingEntry)updateEntry(entry);
-    else storeEntry(entry);
+    if(items.length)setCelebrations(old=>[...old,...items]);
+    if(reminder.enabled)void scheduleMotivation(reminder,afterDomain).catch(e=>console.warn('CorXP rappel',e));
+  };
+  const confirmChallenge=(window:ChallengeWindow)=>{
+    try{
+      const current=loadChallenges();
+      const next=advanceChallenges(current,entries,profile.weightKg,Date.now(),window);
+      if(next===current)return;
+      const updated=calculateSummary(entries,next.bonuses);
+      saveChallenges(next);
+      setChallenges(next);
+      musculationCelebrations(updated);
+    }catch(e){Alert.alert('Validation impossible',String(e));}
+  };
+  const saveEntry=(submitted:ActivityEntry)=>{
+    const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):submitted;
+    const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
+    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now());
+    const updated=calculateSummary(next,nextChallenges.bonuses);
+    const challengeUpdate=nextChallenges===challenges?undefined:nextChallenges;
+    if(editingEntry)updateEntry(entry,challengeUpdate);
+    else storeEntry(entry,challengeUpdate);
+    setChallenges(nextChallenges);
     setEntries(next);
     clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
     setEditingEntry(null);
     go(editingEntry?'dashboard':'domain');
-    if(items.length)setCelebrations(old=>[...old,...items]);
-    if(reminder.enabled)void scheduleMotivation(reminder,afterDomain).catch(e=>console.warn('CorXP rappel',e));
+    musculationCelebrations(updated);
   };
   const beginEdit=(entry:ActivityEntry,itemId:string)=>{
     saveDraft('musculation-active-edit',{entryId:entry.id,itemId});
@@ -402,15 +439,15 @@ export default function App(){
         try{
           const changed={...entry,items:entry.items.filter(item=>item.id!==itemId)};
           const next=changed.items.length?entries.map(e=>e.id===entry.id?changed:e):entries.filter(e=>e.id!==entry.id);
-          calculateSummary(next);
+          calculateSummary(next,challenges.bonuses);
           if(changed.items.length)updateEntry(changed);else deleteEntry(entry.id);
           clearDraft(`musculation-edit-${entry.id}-${itemId}`);
           setEntries(next);
           if(editingEntry?.id===entry.id&&editingItemId===itemId){
             setEditingEntry(null);setEditingItemId(null);clearDraft('musculation-active-edit');
           }else if(editingEntry?.id===entry.id)setEditingEntry(changed);
-          setSessionInfo(groupSessions(calculateSummary(next)).find(day=>day.day===entry.localDay)??null);
-          if(reminder.enabled)void scheduleMotivation(reminder,progressFromTotalXp(calculateSummary(next).domainXp).level)
+          setSessionInfo(groupSessions(calculateSummary(next,challenges.bonuses)).find(day=>day.day===entry.localDay)??null);
+          if(reminder.enabled)void scheduleMotivation(reminder,progressFromTotalXp(calculateSummary(next,challenges.bonuses).domainXp).level)
             .catch(e=>console.warn('CorXP rappel',e));
         }catch(e){Alert.alert('Suppression impossible',String(e))}
       }}
@@ -587,18 +624,22 @@ export default function App(){
         <ExerciseXpDetails exercise={exerciseInfo} bodyweightKg={profile.weightKg} p={p}/>
       </View>:null}
     </ModalFrame>
+    {ready&&['domain','entry','exercises','achievements','dashboard'].includes(screen)?
+      <ChallengePanel p={p} state={challenges} entries={entries} weightKg={profile.weightKg} onConfirm={confirmChallenge}/>:null}
     <ModalFrame visible={!!sessionInfo} onClose={closeModal} p={p}>
       {sessionInfo?<View>
         <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`}/>
         <Text style={{color:p.muted,marginBottom:10}}>{sessionInfo.entries.length} saisie(s) · {sessionInfo.exercises} exercices · {sessionInfo.sets} séries</Text>
         <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
         <Action p={p} accent label="Saisir en partant de cette séance" onPress={()=>repeatSession(sessionInfo)}/>
-        {sessionInfo.entries.flatMap((entry,i)=>entry.items.map(item=><View key={item.id}
+        {sessionInfo.entries.flatMap((entry,i)=>entry.items.map(item=>{
+          const multiplier=challengeMultiplier(Date.parse(entry.createdAt),challenges.bonuses);
+          return <View key={item.id}
           style={{borderBottomWidth:1,borderColor:p.line,paddingVertical:13}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
             <View style={{flex:1}}>
               <Text style={{color:p.text,fontWeight:'800',fontSize:16}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
-              <Text style={{color:p.muted,fontSize:11,marginTop:3}}>Saisie {i+1} · {new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</Text>
+              <Text style={{color:p.muted,fontSize:11,marginTop:3}}>Saisie {i+1} · {new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}{multiplier>1?` · Bonus ${formatMultiplier(multiplier)}`:''}</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${getExercise(item.exerciseId)?.name}`} onPress={()=>beginEdit(entry,item.id)} style={{padding:10}}>
               <SessionIcon kind="edit" color={p.accent}/>
@@ -610,7 +651,8 @@ export default function App(){
           {item.sets.map((set,index)=><Text key={set.id} style={{color:p.muted,marginTop:5}}>
             #{index+1} · {isTimedSet(set)?`${fmt(set.seconds/60)} min${set.intensity?' · '+({low:'basse',medium:'moyenne',high:'haute'}[set.intensity]):''}`:`${set.reps} reps × ${fmt(set.weightKg)} kg`}
           </Text>)}
-        </View>))}
+        </View>
+        }))}
 
       </View>:null}
     </ModalFrame>

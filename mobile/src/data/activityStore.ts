@@ -1,3 +1,4 @@
+import { EMPTY_CHALLENGES, type ChallengeState } from '../domain/challenges';
 import { initializeDatabase } from './database';
 import type { ActivityEntry, StoredProfile } from '../domain/activity';
 
@@ -49,17 +50,18 @@ export function listEntries():ActivityEntry[] {
   const rows=initializeDatabase().getAllSync<{payload:string}>('SELECT payload FROM activity_entries ORDER BY created_at ASC,id ASC');
   return rows.map(row=>JSON.parse(row.payload) as ActivityEntry);
 }
-export function storeEntry(entry:ActivityEntry):void {
+export function storeEntry(entry:ActivityEntry,challenges?:ChallengeState):void {
   ensureActivitySchema();
   if(!entry.items.length||entry.items.every(item=>!item.sets.length)) throw new RangeError('Saisie vide');
   const db=initializeDatabase();
   db.withTransactionSync(()=>{
     db.runSync('INSERT INTO activity_entries(id,local_day,created_at,payload) VALUES (?,?,?,?)',
       [entry.id,entry.localDay,entry.createdAt,JSON.stringify(entry)]);
+    if(challenges)saveChallenges(challenges);
   });
 }
 /** Remplace uniquement la saisie concernée, en conservant son id et sa date d'origine. */
-export function updateEntry(entry:ActivityEntry):void {
+export function updateEntry(entry:ActivityEntry,challenges?:ChallengeState):void {
   ensureActivitySchema();
   if(!entry.items.length||entry.items.every(item=>!item.sets.length))throw new RangeError('Saisie vide');
   const db=initializeDatabase();
@@ -68,6 +70,7 @@ export function updateEntry(entry:ActivityEntry):void {
   db.withTransactionSync(()=>{
     db.runSync('UPDATE activity_entries SET local_day=?,created_at=?,payload=? WHERE id=?',
       [entry.localDay,entry.createdAt,JSON.stringify(entry),entry.id]);
+    if(challenges)saveChallenges(challenges);
   });
 }
 export function deleteEntry(id:string):void {
@@ -94,4 +97,18 @@ export function loadReminder():ReminderSettings {
 export function saveReminder(settings:ReminderSettings):void {
   ensureActivitySchema();
   initializeDatabase().runSync('INSERT OR REPLACE INTO profile_settings(key,value) VALUES (?,?)',['reminder',JSON.stringify(settings)]);
+}
+
+export function loadChallenges():ChallengeState {
+  const raw=initializeDatabase().getFirstSync<{value:string}>(
+    'SELECT value FROM profile_settings WHERE key=?',['musculation-challenges']
+  )?.value;
+  return raw?JSON.parse(raw) as ChallengeState:EMPTY_CHALLENGES;
+}
+
+export function saveChallenges(challenges:ChallengeState):void {
+  initializeDatabase().runSync(
+    'INSERT OR REPLACE INTO profile_settings(key,value) VALUES (?,?)',
+    ['musculation-challenges',JSON.stringify(challenges)]
+  );
 }

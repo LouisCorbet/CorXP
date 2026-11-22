@@ -1,3 +1,4 @@
+import { challengeMultiplier, type ChallengeBonus } from './challenges';
 import { EXERCISES, getExercise } from './exercises';
 import { addAchievementReward, effectiveBodyweightKg, progressFromTotalXp, xpForCardio, xpForWeightedSet, distributePracticeXp, type Skill, type XpBreakdown } from './musculation';
 
@@ -81,7 +82,7 @@ export type Summary = {
   records:Performance[]; timedRecords:TimedRecord[]; entriesWithXp:{entry:ActivityEntry;practiceXp:number;achievementXp:number}[];
   totalVolumeKg:number; totalCardioMinutes:number;
 };
-export function calculateSummary(entries:readonly ActivityEntry[]):Summary {
+export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readonly ChallengeBonus[]=[]):Summary {
   const sorted=[...entries].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
   const skills:Partial<Record<Skill,number>>={}, unlocks:AchievementUnlock[]=[];
   const best=new Map<string,Performance>(),bestTimed=new Map<string,TimedRecord>(),seen=new Set<string>(),days=new Set<string>(),maxWeights=new Map<string,number>(),maxReps=new Map<string,number>();
@@ -89,7 +90,13 @@ export function calculateSummary(entries:readonly ActivityEntry[]):Summary {
   const entriesWithXp:Summary['entriesWithXp']=[];
   for(const entry of sorted){
     days.add(entry.localDay);
-    const practice=calculateEntry(entry);
+    const basePractice=calculateEntry(entry);
+    const multiplier=challengeMultiplier(Date.parse(entry.createdAt),bonuses);
+    const practice=multiplier===1||basePractice.domainXp===0?basePractice:distributePracticeXp(
+      basePractice.domainXp*multiplier,
+      Object.fromEntries(Object.entries(basePractice.skills).map(([skill,xp])=>[skill,(xp??0)/basePractice.domainXp*100])),
+      true
+    );
     for(const [skill, xp] of Object.entries(practice.skills))skills[skill as Skill]=cents((skills[skill as Skill]??0)+(xp??0));
     for(const item of entry.items){
       const ex=getExercise(item.exerciseId)!;
