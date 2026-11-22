@@ -28,21 +28,34 @@ function harness({width=360,height=800,position}={}){
   }).outputText;
   const exports={};
   vm.runInNewContext(source,{exports,require:name=>{assert.ok(modules[name],name);return modules[name]},Date});
-  const render=(entryVisible=true)=>{cursor=0;return exports.RestTimer({p:{card:'#fff',accent:'#345',text:'#123',raised:'#ddd',line:'#ccc'},entryVisible})};
-  return {render,responders,saved,calls,viewport};
+  const render=(inline=false)=>{
+    cursor=0;
+    const timer=exports.useRestTimer();
+    return exports.RestTimer({p:{card:'#fff',accent:'#345',text:'#123',raised:'#ddd',line:'#ccc'},timer,inline});
+  };
+  const activate=()=>{
+    saved.set('rest-timer-deadline',Date.now()+60000);
+    cursor=0;
+    exports.useRestTimer().restore();
+    const compact=render();
+    compact.props.children[0].props.onPress();
+    return render();
+  };
+  return {render,activate,responders,saved,calls,viewport};
 }
 const texts=node=>!node?[]:Array.isArray(node)?node.flatMap(texts):typeof node==='object'
   ?node.type==='Text'?node.props.children.flat():texts(node.props?.children):[];
 
 test('le chrono reste sur une ligne de 40 px, sans texte explicatif',()=>{
-  const h=harness();const tree=h.render();
+  const h=harness();const tree=h.render(true);
   assert.equal(tree.props.style.height,40);assert.equal(tree.props.style.flexDirection,'row');
   assert.deepEqual(texts(tree),['0:00','+1 min','+30 s','Reset']);
-  assert.equal(typeof tree.props.onMoveShouldSetPanResponderCapture,'function');
+  assert.equal(tree.props.onMoveShouldSetPanResponderCapture,undefined);
+  assert.equal(h.render(false),null);
 });
 
 test('un glissement sur la barre reste actif malgré les rafraîchissements et accroche le bord droit',()=>{
-  const h=harness();h.render();const responder=h.responders[0];
+  const h=harness();h.activate();const responder=h.responders[0];
   assert.equal(responder.onMoveShouldSetPanResponderCapture({}, {dx:3,dy:2}),false);
   assert.equal(responder.onMoveShouldSetPanResponderCapture({}, {dx:15,dy:0}),true);
   responder.onPanResponderGrant();
@@ -53,7 +66,7 @@ test('un glissement sur la barre reste actif malgré les rafraîchissements et a
   const compact=h.render(false);
   assert.equal(h.saved.get('rest-timer-position').edge,'right');
   assert.equal(compact.props.style.width,80);assert.equal(compact.props.style.height,40);
-  assert.equal(compact.props.style.left,280);assert.deepEqual(texts(compact),['0:00']);
+  assert.equal(compact.props.style.left,280);assert.deepEqual(texts(compact),['1:00']);
   assert.equal(responder.onMoveShouldSetPanResponderCapture({}, {dx:50,dy:0}),false);
   compact.props.children[0].props.onPress();
   assert.equal(h.render().props.style.width,310);
@@ -61,28 +74,28 @@ test('un glissement sur la barre reste actif malgré les rafraîchissements et a
 
 test('sur petit écran, les zones qui se chevauchent choisissent le bon bord',()=>{
   for(const [dx,edge] of [[100,'right'],[-100,'left']]){
-    const h=harness({width:320});h.render();const responder=h.responders[0];
+    const h=harness({width:320});h.activate();const responder=h.responders[0];
     responder.onPanResponderGrant();responder.onPanResponderRelease({}, {dx,dy:0});
     assert.equal(h.saved.get('rest-timer-position').edge,edge);
   }
 });
 
 test('le geste lit la taille actuelle de l’écran et garde le chrono dans les limites',()=>{
-  const h=harness();h.render();const responder=h.responders[0];
+  const h=harness();h.activate();const responder=h.responders[0];
   h.viewport.width=700;h.viewport.height=500;h.render();
   responder.onPanResponderGrant();responder.onPanResponderRelease({}, {dx:100,dy:1000});
   const tree=h.render();
-  assert.equal(h.responders.length,1);assert.equal(tree.props.style.left,112);
+  assert.equal(h.responders.length,1);assert.equal(tree.props.style.left,138);
   assert.equal(tree.props.style.top,425);assert.equal(h.saved.get('rest-timer-position').edge,null);
 });
 
 test('les boutons continuent de programmer et réinitialiser le minuteur après un simple toucher',async()=>{
-  const h=harness();const tree=h.render();
+  const h=harness();const tree=h.render(true);
   tree.props.children[1][0].props.onPress();
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(h.calls.length,1);assert.ok(h.calls[0]>Date.now()+59000);
-  const running=h.render();assert.deepEqual(texts(running),['1:00','+1 min','+30 s','Reset']);
+  const running=h.render(true);assert.deepEqual(texts(running),['1:00','+1 min','+30 s','Reset']);
   running.props.children[1][2].props.onPress();
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(h.calls[1],null);assert.deepEqual(texts(h.render()),['0:00','+1 min','+30 s','Reset']);
+  assert.equal(h.calls[1],null);assert.deepEqual(texts(h.render(true)),['0:00','+1 min','+30 s','Reset']);
 });

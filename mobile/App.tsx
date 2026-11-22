@@ -26,7 +26,7 @@ import { Action, ExercisePicker, titleCase, type UiPalette } from './src/compone
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, AvatarArt, ThemeArt } from './src/components/Art';
 import { ExerciseXpDetails } from './src/components/ExerciseXpDetails';
 import { EntryScreen } from './src/components/EntryScreen';
-import { RestTimer } from './src/components/RestTimer';
+import { RestTimer, useRestTimer } from './src/components/RestTimer';
 import { ENTRY_DRAFT_KEY, ENTRY_TEMPLATE_SOURCE_KEY, TEMPLATE_EDITOR_KEY, replaceExercise, type EntryTemplate } from './src/domain/entryDraft';
 import { clearDraft, loadDraft, saveDraft } from './src/data/draftStore';
 import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
@@ -219,6 +219,11 @@ function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;on
 
 export default function App(){
   const [challenges,setChallenges]=useState(EMPTY_CHALLENGES);
+  const timer=useRestTimer();
+  const [timerOffscreen,setTimerOffscreen]=useState(false);
+  const timerBottom=React.useRef(0);
+  const entryScrollOffset=React.useRef(0);
+  const entryScroll=React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [screen,setScreen]=useState<Screen>('home'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
@@ -243,6 +248,7 @@ export default function App(){
   useEffect(()=>{
     try{
       ensureActivitySchema();
+      timer.restore();
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
       const savedEntries=listEntries();setEntries(savedEntries);
@@ -308,6 +314,7 @@ export default function App(){
     const openTimerEntry=(url:string|null|undefined)=>{
       if(url==='corxp://rest-timer'){
         setInfo(false);setExerciseInfo(null);setSessionInfo(null);setScreen('entry');
+        entryScroll.current?.scrollTo({y:0,animated:false});
       }
     };
     let mounted=true;
@@ -346,6 +353,12 @@ export default function App(){
       setProfile(next);
     }catch(e){console.error('CorXP profile save',e);Alert.alert('Impossible d’enregistrer le profil',String(e));}
   };
+  useEffect(()=>{
+    if(screen!=='entry'){
+      entryScrollOffset.current=0;
+      setTimerOffscreen(false);
+    }
+  },[screen]);
   const go=(next:Screen)=>{
     if(screen==='entry'&&next!=='entry'&&editingEntry){
       clearDraft(entryDraftKey);
@@ -539,7 +552,11 @@ export default function App(){
       {screen!=='entry'&&loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
       <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.secondary,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><AvatarArt id={profile.avatar} size={44}/></Pressable>
     </View>
-    <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
+    <ScrollView key={screen==='entry'?'entry':'pages'} ref={screen==='entry'?entryScroll:undefined} style={{flex:1}}
+      scrollEventThrottle={16} onScroll={screen==='entry'?event=>{
+        entryScrollOffset.current=event.nativeEvent.contentOffset.y;
+        setTimerOffscreen(timerBottom.current>0&&entryScrollOffset.current>=timerBottom.current);
+      }:undefined} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
       {screen!=='home'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:16}}>
         <Action p={p} small label="← Retour" onPress={()=>{
           if(screen==='entry')go(editingEntry?'dashboard':'domain');
@@ -696,6 +713,13 @@ export default function App(){
           saveEntryTemplate(template);setTemplates(listEntryTemplates());closeTemplateEditor();
         }}
         onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>:null}
+      {screen==='entry'&&ready?<View onLayout={event=>{
+        const {y,height}=event.nativeEvent.layout;
+        timerBottom.current=y+height;
+        setTimerOffscreen(entryScrollOffset.current>=timerBottom.current);
+      }} style={{marginBottom:12}}>
+        <RestTimer p={p} timer={timer} inline/>
+      </View>:null}
       {screen==='entry'?<EntryScreen key={entryDraftKey} draftKey={entryDraftKey} p={p} previous={entries.filter(e=>e.id!==editingEntry?.id)} favorites={profile.favorites} recents={recents}
         bodyweightKg={editingEntry?.bodyweightKg??profile.weightKg} editing={editingEntry?{...editingEntry,items:editingEntry.items.filter(item=>item.id===editingItemId)}:null} onCommit={saveEntry} onCancel={cancelEntry}
         onLoadTemplate={editingEntry?undefined:()=>openTemplates(true)}
@@ -712,7 +736,7 @@ export default function App(){
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
-    {ready?<RestTimer p={p} entryVisible={screen==='entry'}/>:null}
+    {ready&&(screen!=='entry'||timerOffscreen)?<RestTimer p={p} timer={timer} inline={false}/>:null}
     {screen==='entretien'?<Pressable onPress={()=>openEntretienEntry()} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
