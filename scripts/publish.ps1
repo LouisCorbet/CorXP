@@ -47,13 +47,7 @@ try {
         & git merge-base --is-ancestor $previousSha $sha
         if ($LASTEXITCODE -ne 0) { throw 'Le code publie diverge de la branche main actuelle' }
         if ($sha -eq $previousSha) { throw 'Aucun nouveau commit depuis la publication precedente' }
-        $subjects = @(& git log --no-merges --format='%s' "$previousSha..$sha")
-    } else {
-        $subjects = @(& git log --no-merges -n 30 --format='%s' $sha)
     }
-    if ($LASTEXITCODE -ne 0) { throw 'Historique Git inaccessible' }
-    $subjects = @($subjects | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
-    if (-not $subjects.Count) { $subjects = @('Mise a jour technique') }
 
     . (Join-Path $PSScriptRoot 'release-version.ps1')
     $previousCode = if ($previous) { [int]$previous.versionCode } else { 0 }
@@ -61,22 +55,12 @@ try {
     $release = Get-CorxpReleaseVersion -RepoRoot $root -PreviousVersionCode $previousCode -PreviousVersion $previousVersion
     $version = $release.Version
     $code = $release.VersionCode
-    $sections = [ordered]@{
-        'Fonctionnalites' = [System.Collections.Generic.List[string]]::new()
-        'Correctifs' = [System.Collections.Generic.List[string]]::new()
-        'Autres' = [System.Collections.Generic.List[string]]::new()
-    }
-    foreach ($subject in $subjects) {
-        if ($subject -match '^feat(\([^)]+\))?!?:\s*(.*)$') { $sections.Fonctionnalites.Add($Matches[2]) }
-        elseif ($subject -match '^fix(\([^)]+\))?!?:\s*(.*)$') { $sections.Correctifs.Add($Matches[2]) }
-        else { $sections.Autres.Add([string]$subject) }
-    }
-    $lines = [System.Collections.Generic.List[string]]::new()
-    foreach ($section in $sections.Keys) {
-        if ($sections[$section].Count) {
-            $lines.Add("$section :")
-            foreach ($entry in $sections[$section]) { $lines.Add("- $entry") }
-        }
+    $releases = Get-Content -LiteralPath (Join-Path $root 'mobile/changelog.json') -Encoding UTF8 -Raw | ConvertFrom-Json
+    if ($releases[0].version -ne $version) { throw 'Le changelog doit commencer par la version publiee' }
+    $lines = foreach ($item in $releases) {
+        if ($previousVersion -and [version]$item.version -le [version]$previousVersion) { continue }
+        "Version $($item.version)"
+        foreach ($change in $item.changes) { "- $change" }
     }
     $changelog = $lines -join [Environment]::NewLine
     Write-Host "Publication $version (Android code $code)"

@@ -7,9 +7,8 @@ function Get-CorxpReleaseVersion {
     if ($minimum -lt 1) { throw 'Code Android invalide dans mobile/package.json' }
     if ($PreviousVersion) {
         if ($PreviousVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'Version publiee invalide' }
-        $published = [version]$PreviousVersion
-        if ([version]$version -le $published) {
-            $version = '{0}.{1}.{2}' -f $published.Major, $published.Minor, ($published.Build + 1)
+        if ([version]$version -le [version]$PreviousVersion) {
+            throw "La version du depot ($version) doit etre superieure a la version publiee ($PreviousVersion)."
         }
     }
     $commitCount = 0
