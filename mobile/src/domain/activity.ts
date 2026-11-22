@@ -35,6 +35,13 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {id:'cardio-1000',title:'Souffle de saphir',description:'Totaliser 1 000 minutes de cardio',tier:'saphir',rewardXp:3500,category:'cardio',target:1000,metric:'minutes'}
 ];
 
+export const CHALLENGE_ACHIEVEMENTS: readonly Achievement[] = [
+  {id:'challenge-first',title:'Défi accepté',description:'Réussir un premier défi',tier:'bronze',rewardXp:100,category:'regularite',target:1,metric:'challenges'},
+  {id:'challenge-daily-10',title:'Une journée bien remplie',description:'Réussir 10 défis de 24 h',tier:'argent',rewardXp:500,category:'regularite',target:10,metric:'challenges-daily'},
+  {id:'challenge-weekly-5',title:'Ça devient une habitude',description:'Réussir 5 défis hebdomadaires',tier:'or',rewardXp:1000,category:'regularite',target:5,metric:'challenges-weekly'},
+  {id:'challenge-all-50',title:'Le défi, c’est le métier',description:'Réussir 50 défis',tier:'platine',rewardXp:2500,category:'regularite',target:50,metric:'challenges'},
+];
+
 const cents = (n:number)=>Math.round(n*100)/100;
 export function isTimedSet(s:StrengthSet|TimedSet):s is TimedSet { return 'seconds' in s; }
 export function localCalendarDay(d:Date):string {
@@ -74,13 +81,13 @@ export function calculateEntry(entry:ActivityEntry):XpBreakdown {
   for(const skill of Object.keys(skills) as Skill[])skills[skill]=cents(skills[skill]??0);
   return { domainXp:cents(domainXp),skills };
 }
-export type AchievementUnlock = { id:string; at:string; entryId:string; rewardXp:number };
+export type AchievementUnlock = { id:string; at:string; entryId?:string; rewardXp:number };
 export type Performance = { exerciseId:string; reps:number; weightKg:number; date:string; entryId:string };
 export type TimedRecord = {exerciseId:string;seconds:number;date:string;entryId:string;intensity?:'low'|'medium'|'high'};
 export type Summary = {
   domainXp:number; skills:Partial<Record<Skill,number>>; unlocks:AchievementUnlock[];
   records:Performance[]; timedRecords:TimedRecord[]; entriesWithXp:{entry:ActivityEntry;practiceXp:number;achievementXp:number}[];
-  totalVolumeKg:number; totalCardioMinutes:number;
+  totalVolumeKg:number; totalCardioMinutes:number; challengeCounts?: Record<string,number>;
 };
 export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readonly ChallengeBonus[]=[]):Summary {
   const sorted=[...entries].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
@@ -137,7 +144,17 @@ export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readon
     domainXp=cents(domainXp+practice.domainXp+achievementXp);
     entriesWithXp.push({entry,practiceXp:practice.domainXp,achievementXp});
   }
-  return {domainXp,skills,unlocks,records:[...best.values()],timedRecords:[...bestTimed.values()],entriesWithXp,totalVolumeKg:cents(totalVolumeKg),totalCardioMinutes:cents(totalCardioMinutes)};
+  const completed=[...bonuses].sort((a,b)=>(a.completedAt??a.startsAt)-(b.completedAt??b.startsAt));
+  const challengeCounts:Record<string,number>={};
+  for(const achievement of CHALLENGE_ACHIEVEMENTS){
+    const matching=completed.filter(bonus=>achievement.metric==='challenges'||achievement.metric===`challenges-${bonus.cadence}`);
+    challengeCounts[achievement.metric]=matching.length;
+    const milestone=matching[achievement.target-1];
+    if(!milestone)continue;
+    unlocks.push({id:achievement.id,at:new Date(milestone.completedAt??milestone.startsAt).toISOString(),rewardXp:achievement.rewardXp});
+    domainXp=cents(domainXp+achievement.rewardXp);
+  }
+  return {domainXp,skills,unlocks,challengeCounts,records:[...best.values()],timedRecords:[...bestTimed.values()],entriesWithXp,totalVolumeKg:cents(totalVolumeKg),totalCardioMinutes:cents(totalCardioMinutes)};
 }
 export type DaySession={day:string;entries:ActivityEntry[];xp:number;practiceXp:number;achievementXp:number;sets:number;exercises:number};
 export function groupSessions(summary:Summary):DaySession[]{

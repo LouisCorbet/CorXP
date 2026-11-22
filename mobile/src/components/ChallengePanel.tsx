@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import type { ActivityEntry } from '../domain/activity';
 import { CADENCES, challengeMultiplier, challengeProgress, getChallenge, type ChallengeState, type ChallengeWindow } from '../domain/challenges';
-import type { UiPalette } from './ExercisePicker';
+import { Action, type UiPalette } from './ExercisePicker';
 
 const labels = {daily:'Défi 24 h',weekly:'Défi hebdo'};
 const colors = {daily:'#16724B',weekly:'#B43145'};
@@ -26,6 +26,7 @@ export function ChallengePanel({p,state,entries,weightKg,onConfirm}: {
   onConfirm: (window: ChallengeWindow)=>void;
 }) {
   const [open,setOpen] = useState(false);
+  const [showHistory,setShowHistory] = useState(false);
   const [now,setNow] = useState(Date.now);
   const close = ()=>setOpen(false);
   useEffect(()=>{
@@ -38,7 +39,7 @@ export function ChallengePanel({p,state,entries,weightKg,onConfirm}: {
   const multiplier = challengeMultiplier(now,bonuses);
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir les défis de musculation"
-      onPress={()=>{setNow(Date.now());setOpen(true);}} style={{
+      onPress={()=>{setNow(Date.now());setShowHistory(false);setOpen(true);}} style={{
         position:'absolute',right:0,top:'36%',paddingHorizontal:6,paddingVertical:10,borderTopLeftRadius:11,
         borderBottomLeftRadius:11,backgroundColor:p.raised,borderWidth:1,borderColor:p.line,alignItems:'center',
       }}>
@@ -57,7 +58,18 @@ export function ChallengePanel({p,state,entries,weightKg,onConfirm}: {
               <Text style={{color:p.text,fontSize:24}}>×</Text>
             </Pressable>
           </View>
-          <ScrollView>
+          <Action p={p} label={showHistory?'Voir les défis en cours':'Historique des défis'} onPress={()=>setShowHistory(value=>!value)}/>
+          <ScrollView key={showHistory?'history':'current'} contentContainerStyle={{paddingTop:8}}>
+            {showHistory ? (state.bonuses.length===0?<Text style={{color:p.muted}}>Aucun défi réussi pour le moment.</Text>:
+              [...state.bonuses].sort((a,b)=>(b.completedAt??b.startsAt)-(a.completedAt??a.startsAt)).map(bonus=><View
+                key={`${bonus.cadence}-${bonus.startsAt}`} style={{
+                  backgroundColor:p.card,borderLeftWidth:4,borderColor:colors[bonus.cadence],borderRadius:8,padding:10,marginBottom:8,
+                }}>
+                <Text style={{color:p.text,fontWeight:'900'}}>{getChallenge(bonus)?.name??bonus.challengeId}</Text>
+                <Text style={{color:p.text}}>{labels[bonus.cadence]} · {formatMultiplier(bonus.multiplier)}</Text>
+                {bonus.completedAt!==undefined?<Text style={{color:p.muted}}>Réussi le {dateLabel(bonus.completedAt)}</Text>:null}
+                <Text style={{color:p.muted}}>Fenêtre du bonus · {period(bonus)}</Text>
+              </View>)) : <>
             {CADENCES.map(cadence=>{
               const window = state.active[cadence];
               const challenge = window && getChallenge(window);
@@ -94,6 +106,7 @@ export function ChallengePanel({p,state,entries,weightKg,onConfirm}: {
               </Text>
               <Text style={{color:p.muted}}>{period(bonus)}</Text>
             </View>)}
+            </>}
           </ScrollView>
         </View>
       </View>

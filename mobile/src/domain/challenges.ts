@@ -1,4 +1,4 @@
-import type { ActivityEntry } from './activity';
+import { calculateSummary, type ActivityEntry } from './activity';
 import { CHALLENGES, type Attestation, type Cadence, type Challenge, type Rule } from './challengeCatalog';
 import { EXERCISES, getExercise } from './exercises';
 
@@ -13,7 +13,7 @@ export type ChallengeWindow = {
   endsAt: number;
   confirmed: Attestation[];
 };
-export type ChallengeBonus = ChallengeWindow & { multiplier: number };
+export type ChallengeBonus = ChallengeWindow & { multiplier: number; completedAt?: number };
 export type ChallengeState = {
   active: Partial<Record<Cadence,ChallengeWindow>>;
   bonuses: ChallengeBonus[];
@@ -71,6 +71,7 @@ function attestationLabel(key: Attestation, weightKg: number): string {
 
 function describe(rule: Rule, weightKg: number): string {
   switch (rule.type) {
+    case 'achievement': return `${rule.target} nouveau(x) succès de musculation`;
     case 'attest': return attestationLabel(rule.key,weightKg);
     case 'days': return `Sur ${rule.target} jours distincts, chaque jour : ${rule.rules.map(child=>describe(child,weightKg)).join(' + ')}`;
     case 'exercise': return `${rule.target} exercice(s) avec ${rule.series} série(s) chacun${rule.days?` par jour sur ${rule.days} jours`:''}${rule.inactiveDays?` (déjà pratiqués, absents depuis ${rule.inactiveDays} j)`:''}`;
@@ -94,6 +95,7 @@ function inactiveExercises(rows: Row[], start: number, days: number): Set<string
 function evaluate(rule: Rule, rows: Row[], history: Row[], window: ChallengeWindow, weightKg: number): Check[] {
   const label = describe(rule,weightKg);
   switch (rule.type) {
+    case 'achievement': throw new Error('Un succès se vérifie sur l’historique des saisies');
     case 'attest': return [{label,current:Number(window.confirmed.includes(rule.key)),target:1,attestation:rule.key}];
     case 'days': {
       const current = [...groupBy(rows,'day').values()].filter(day=>
@@ -133,13 +135,20 @@ export function getChallenge(window: ChallengeWindow): Challenge | undefined {
   return CHALLENGES[window.cadence].find(challenge=>challenge.id===window.challengeId);
 }
 
-function progressFor(window: ChallengeWindow, rows: Row[], weightKg: number, now: number) {
+function progressFor(window: ChallengeWindow, entries: readonly ActivityEntry[], rows: Row[], weightKg: number, now: number) {
   const eligible = rows.filter(row=>row.at>=window.startsAt&&row.at<window.endsAt&&row.at<=now);
-  return getChallenge(window)?.rules.flatMap(rule=>evaluate(rule,eligible,rows,window,weightKg))??[];
+  return getChallenge(window)?.rules.flatMap(rule=>{
+    if(rule.type!=='achievement')return evaluate(rule,eligible,rows,window,weightKg);
+    const current=calculateSummary(entries).unlocks.filter(unlock=>{
+      const at=Date.parse(unlock.at);
+      return at>=window.startsAt&&at<window.endsAt&&at<=now;
+    }).length;
+    return [{label:describe(rule,weightKg),current,target:rule.target}];
+  })??[];
 }
 
 export function challengeProgress(window: ChallengeWindow, entries: readonly ActivityEntry[], weightKg: number, now: number) {
-  return progressFor(window,rowsFrom(entries),weightKg,now);
+  return progressFor(window,entries,rowsFrom(entries),weightKg,now);
 }
 
 function draw(cadence: Cadence, start: number, rows: Row[], weightKg: number, previous?: string): ChallengeWindow {
@@ -166,18 +175,18 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
       window = draw(cadence,start,rows,weightKg,previous?.challengeId);
     }
     const challenge = getChallenge(window)!;
-    let checks = progressFor(window,rows,weightKg,now);
+    let checks = progressFor(window,entries,rows,weightKg,now);
     if (confirmation && window===previous && confirmation.cadence===cadence
       && confirmation.startsAt===window.startsAt && confirmation.challengeId===window.challengeId
       && checks.every(check=>check.attestation||check.current>=check.target)) {
       const confirmed = checks.flatMap(check=>check.attestation?[check.attestation]:[]);
       if (confirmed.length) {
         window = {...window,confirmed};
-        checks = progressFor(window,rows,weightKg,now);
+        checks = progressFor(window,entries,rows,weightKg,now);
       }
     }
     if (checks.every(check=>check.current>=check.target)) {
-      const bonus = {...window,multiplier:challenge.multiplier};
+      const bonus = {...window,multiplier:challenge.multiplier,completedAt:now};
       // Prevent the last qualifying entry from counting towards the next challenge.
       const start = rows.some(row=>row.at===now)?now+1:now;
       next = {...next,bonuses:[...next.bonuses,bonus]};

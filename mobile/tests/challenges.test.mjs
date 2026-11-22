@@ -19,11 +19,11 @@ const lift = (offset,series=1,exerciseId='dc-barre')=>{
   };
 };
 
-test('les deux catalogues ont 50 défis uniques de ×1,50 à ×2,50 et les hebdos sont automatiques',()=>{
+test('les deux catalogues ont 52 défis uniques de ×1,50 à ×2,50 et les hebdos sont automatiques',()=>{
   for (const pool of Object.values(CHALLENGES)) {
-    assert.equal(pool.length,50);
-    assert.equal(new Set(pool.map(challenge=>challenge.id)).size,50);
-    assert.deepEqual([...new Set(pool.map(challenge=>challenge.multiplier))],[1.5,1.75,2,2.25,2.5]);
+    assert.equal(pool.length,52);
+    assert.equal(new Set(pool.map(challenge=>challenge.id)).size,52);
+    assert.deepEqual([...new Set(pool.map(challenge=>challenge.multiplier))].sort((a,b)=>a-b),[1.5,1.75,2,2.25,2.5]);
   }
   assert.ok(CHALLENGES.weekly.every(challenge=>!challenge.rules.some(rule=>rule.type==='attest')));
 });
@@ -39,7 +39,11 @@ test('une confirmation active le bonus, renouvelle le défi et reste idempotente
   assert.equal(next.active.daily.endsAt,now+DAY);
   assert.notEqual(next.active.daily.challengeId,'water');
   assert.strictEqual(advanceChallenges(next,entries,75,now,daily),next);
-  assert.equal(calculateSummary(entries,next.bonuses).domainXp,calculateSummary(entries).domainXp+50);
+  const summary=calculateSummary(entries,next.bonuses);
+  assert.equal(next.bonuses[0].completedAt,now);
+  const achievement=summary.unlocks.find(unlock=>unlock.id==='challenge-first');
+  assert.equal(achievement.at,new Date(now).toISOString());
+  assert.equal(summary.domainXp,calculateSummary(entries).domainXp+50+achievement.rewardXp);
 });
 
 test('les défis mixtes attendent les données automatiques avant la confirmation',()=>{
@@ -75,7 +79,7 @@ test('les fenêtres se multiplient aux bornes exactes et les XP de succès garde
   assert.equal(boosted.entriesWithXp[0].practiceXp,375);
   const achievementXp=calculateSummary([lift(2*HOUR)]).entriesWithXp[0].achievementXp;
   assert.equal(boosted.entriesWithXp[0].achievementXp,achievementXp);
-  assert.equal(boosted.domainXp,375+achievementXp);
+  assert.equal(boosted.domainXp,375+achievementXp+100);
   assert.equal(Object.values(boosted.skills).reduce((sum,xp)=>sum+xp,0),375);
 });
 
@@ -90,4 +94,25 @@ test('une confirmation expirée ne valide pas le défi qui vient de le remplacer
 test('le défi protéines affiche la cible calculée à partir du poids',()=>{
   const [progress]=challengeProgress(window('protein'),[],75,start);
   assert.match(progress.label,/120 g/);
+});
+
+test('un défi lié aux succès compte uniquement les nouveaux succès des saisies de sa fenêtre',()=>{
+  const daily=window('achievement','daily',start+HOUR);
+  const state=active(daily);
+  const now=start+4*HOUR;
+  const entry=lift(2*HOUR);
+  assert.equal(advanceChallenges(state,[entry],75,now).bonuses[0].challengeId,'achievement');
+  const oldEntry=lift(0);
+  assert.strictEqual(advanceChallenges(state,[oldEntry,entry],75,now),state);
+  assert.strictEqual(advanceChallenges(state,[],75,now),state);
+});
+
+test('les succès de défis se débloquent même sans saisie et ne comptent qu’une fois',()=>{
+  const bonuses=Array.from({length:5},(_,index)=>({
+    ...window('short-cardio','weekly',start+index*HOUR),completedAt:start+(index+1)*HOUR,multiplier:1.5,
+  }));
+  const summary=calculateSummary([],bonuses);
+  assert.deepEqual(summary.unlocks.map(unlock=>unlock.id),['challenge-first','challenge-weekly-5']);
+  assert.equal(summary.challengeCounts['challenges-weekly'],5);
+  assert.equal(summary.domainXp,1100);
 });

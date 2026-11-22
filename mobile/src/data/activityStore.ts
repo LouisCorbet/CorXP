@@ -1,3 +1,5 @@
+import { copyExercises, ENTRY_DRAFT_KEY, ENTRY_TEMPLATE_SOURCE_KEY, type EntryTemplate } from '../domain/entryDraft';
+import { clearDraft, loadDraft, saveDraft } from './draftStore';
 import { EMPTY_CHALLENGES, type ChallengeState } from '../domain/challenges';
 import { initializeDatabase } from './database';
 import type { ActivityEntry, StoredProfile } from '../domain/activity';
@@ -12,6 +14,11 @@ export function ensureActivitySchema():void {
       local_day TEXT NOT NULL,
       created_at TEXT NOT NULL,
       payload TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS activity_templates(
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      items TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS activity_entries_day_idx ON activity_entries(local_day,created_at);
   `);
@@ -50,7 +57,7 @@ export function listEntries():ActivityEntry[] {
   const rows=initializeDatabase().getAllSync<{payload:string}>('SELECT payload FROM activity_entries ORDER BY created_at ASC,id ASC');
   return rows.map(row=>JSON.parse(row.payload) as ActivityEntry);
 }
-export function storeEntry(entry:ActivityEntry,challenges?:ChallengeState):void {
+export function storeEntry(entry:ActivityEntry,challenges?:ChallengeState,finishDraft=false):void {
   ensureActivitySchema();
   if(!entry.items.length||entry.items.every(item=>!item.sets.length)) throw new RangeError('Saisie vide');
   const db=initializeDatabase();
@@ -58,6 +65,12 @@ export function storeEntry(entry:ActivityEntry,challenges?:ChallengeState):void 
     db.runSync('INSERT INTO activity_entries(id,local_day,created_at,payload) VALUES (?,?,?,?)',
       [entry.id,entry.localDay,entry.createdAt,JSON.stringify(entry)]);
     if(challenges)saveChallenges(challenges);
+    if(finishDraft){
+      const source=loadDraft<string>(ENTRY_TEMPLATE_SOURCE_KEY);
+      if(source)db.runSync('UPDATE activity_templates SET items=? WHERE id=?',[JSON.stringify(copyExercises(entry.items)),source]);
+      clearDraft(ENTRY_DRAFT_KEY);
+      clearDraft(ENTRY_TEMPLATE_SOURCE_KEY);
+    }
   });
 }
 /** Remplace uniquement la saisie concernée, en conservant son id et sa date d'origine. */
@@ -111,4 +124,25 @@ export function saveChallenges(challenges:ChallengeState):void {
     'INSERT OR REPLACE INTO profile_settings(key,value) VALUES (?,?)',
     ['musculation-challenges',JSON.stringify(challenges)]
   );
+}
+
+export function listEntryTemplates():EntryTemplate[] {
+  return initializeDatabase().getAllSync<{id:string;name:string;items:string}>(
+    'SELECT id,name,items FROM activity_templates ORDER BY name COLLATE NOCASE,id'
+  ).map(row=>({...row,items:JSON.parse(row.items) as EntryTemplate['items']}));
+}
+
+export function saveEntryTemplate(template:EntryTemplate):void {
+  initializeDatabase().runSync(
+    'INSERT INTO activity_templates(id,name,items) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,items=excluded.items',
+    [template.id,template.name,JSON.stringify(copyExercises(template.items))]
+  );
+}
+
+export function prepareEntryDraft(items:EntryTemplate['items'],source?:string):void {
+  initializeDatabase().withTransactionSync(()=>{
+    saveDraft(ENTRY_DRAFT_KEY,copyExercises(items));
+    if(source)saveDraft(ENTRY_TEMPLATE_SOURCE_KEY,source);
+    else clearDraft(ENTRY_TEMPLATE_SOURCE_KEY);
+  });
 }

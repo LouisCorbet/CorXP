@@ -1,5 +1,10 @@
 import { type ActivityEntry, type EntryExercise, newId } from './activity';
 
+export type EntryTemplate = {id:string;name:string;items:EntryExercise[]};
+export const ENTRY_DRAFT_KEY='musculation-draft';
+export const ENTRY_TEMPLATE_SOURCE_KEY='musculation-draft-template';
+export const TEMPLATE_EDITOR_KEY='musculation-template-editor';
+
 /** Copies values, never the identities of saved exercises or sets. */
 export function copyExercises(items:readonly EntryExercise[]):EntryExercise[]{
   return items.map(item=>({...item,id:newId(),sets:item.sets.map(set=>({...set,id:newId()}))}));

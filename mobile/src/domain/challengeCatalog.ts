@@ -5,6 +5,7 @@ export type Rule =
   | { type: 'total'; metric: Metric; target: number; group?: string; exercises?: number; days?: number }
   | { type: 'exercise'; target: number; series: number; days?: number; inactiveDays?: number }
   | { type: 'days'; target: number; rules: Rule[] }
+  | { type: 'achievement'; target: number }
   | { type: 'attest'; key: Attestation };
 
 export type Challenge = {
@@ -78,6 +79,8 @@ const daily: Definition[] = [
   ['three-four','Triplé sans prolongation',2.5,e(4,3)],
   ['cardio-plus','Cardio et compagnie',2.5,c(35),total('series',6,{exercises:2})],
   ['pushup-plus','Pompes à la chaîne',2.5,r(50,'pompes'),total('series',6,{exercises:2,group:'hors-pompes'})],
+  ['achievement','Le trophée du jour',2.25,{type:'achievement',target:1}],
+  ['achievement-duo','Double vitrine',2.5,{type:'achievement',target:1},e(3)],
   ['recovery','Le triplé du lendemain',2.5,a('sleep'),a('water'),a('protein')],
 ];
 
@@ -131,6 +134,8 @@ const weekly: Definition[] = [
   ['hundred-pushups','Cent pompes, quatre chapitres',2.5,total('reps',100,{group:'pompes',days:4}),g(8,3)],
   ['all-repeat','Le menu complet, la revanche',2.5,d(3,s(4),c(10),g(1))],
   ['four-times','Quatre fois au charbon',2.5,d(4,e(3,2))],
+  ['achievement','Le rayon des trophées',2,{type:'achievement',target:1}],
+  ['achievement-duo','Vitrine bien remplie',2.5,{type:'achievement',target:2}],
   ['all','La semaine des trois compteurs',2.5,total('series',36,{days:3}),c(60,3),g(8,2)],
 ];
 

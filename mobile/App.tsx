@@ -7,11 +7,11 @@ import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
 import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesome-app-icon';
-import { ACHIEVEMENTS, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
+import { ACHIEVEMENTS, CHALLENGE_ACHIEVEMENTS, newId, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLES, type Skill } from './src/domain/musculation';
-import { loadChallenges, saveChallenges, ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
+import { listEntryTemplates, saveEntryTemplate, prepareEntryDraft, loadChallenges, saveChallenges, ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
 import { scheduleMotivation } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
@@ -24,13 +24,13 @@ import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, PaperTextu
 import { ExerciseXpDetails } from './src/components/ExerciseXpDetails';
 import { EntryScreen } from './src/components/EntryScreen';
 import { RestTimer } from './src/components/RestTimer';
-import { copyExercises, replaceExercise } from './src/domain/entryDraft';
+import { ENTRY_DRAFT_KEY, ENTRY_TEMPLATE_SOURCE_KEY, TEMPLATE_EDITOR_KEY, replaceExercise, type EntryTemplate } from './src/domain/entryDraft';
 import { clearDraft, loadDraft, saveDraft } from './src/data/draftStore';
 import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
 import { calculateEntretien, entretienProgress, ENTRETIEN_SKILLS, ENTRETIEN_ACHIEVEMENTS, ENTRETIEN_LABELS, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
-type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
+type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'templates'|'template-editor'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',favorites:[]};
@@ -80,6 +80,7 @@ function ModalFrame({children,visible,onClose,p}:{children:React.ReactNode;visib
 }
 function musculationAchievementValue(a:Achievement,summary:Summary):number{
  const entries=summary.entriesWithXp.map(item=>item.entry);
+ if(a.metric.startsWith('challenges'))return summary.challengeCounts?.[a.metric]??0;
  if(a.metric==='entries')return entries.length;
  if(a.metric==='days')return new Set(entries.map(entry=>entry.localDay)).size;
  if(a.metric==='kg')return summary.totalVolumeKg;
@@ -90,9 +91,10 @@ function musculationAchievementValue(a:Achievement,summary:Summary):number{
  if(a.metric==='maxReps')return Math.max(0,...records.map(record=>record.reps));
  return 0;
 }
+const ALL_MUSCULATION_ACHIEVEMENTS=[...ACHIEVEMENTS,...CHALLENGE_ACHIEVEMENTS];
 function AchievementList({p,summary}:{p:UiPalette;summary:Summary}){
   const unlocked=new Map(summary.unlocks.map(u=>[u.id,u]));
-  const sorted=[...ACHIEVEMENTS].sort((a,b)=>Number(!!unlocked.get(b.id))-Number(!!unlocked.get(a.id)));
+  const sorted=[...ALL_MUSCULATION_ACHIEVEMENTS].sort((a,b)=>Number(!!unlocked.get(b.id))-Number(!!unlocked.get(a.id)));
   return <View>{sorted.map(a=>{
     const win=unlocked.get(a.id);
     return <Card p={p} key={a.id}><View style={{flexDirection:'row',alignItems:'center',gap:12}}>
@@ -219,7 +221,10 @@ export default function App(){
   const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
   const [editingItemId,setEditingItemId]=useState<string|null>(null);
-  const entryDraftKey=editingEntry?`musculation-edit-${editingEntry.id}-${editingItemId}`:'musculation-draft';
+  const [templates,setTemplates]=useState<EntryTemplate[]>([]);
+  const [templateEditor,setTemplateEditor]=useState<EntryTemplate|null>(null);
+  const [templatePicker,setTemplatePicker]=useState(false);
+  const entryDraftKey=editingEntry?`musculation-edit-${editingEntry.id}-${editingItemId}`:ENTRY_DRAFT_KEY;
   const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
   const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   // Always render with a valid palette, including when persisted theme data is stale.
@@ -236,6 +241,7 @@ export default function App(){
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
       const savedEntries=listEntries();setEntries(savedEntries);
+      setTemplates(listEntryTemplates());
       const savedChallenges=loadChallenges();
       const currentChallenges=advanceChallenges(savedChallenges,savedEntries,loaded.weightKg,Date.now());
       if(currentChallenges!==savedChallenges)saveChallenges(currentChallenges);
@@ -379,7 +385,7 @@ export default function App(){
     }
     const unlockedBefore=new Set(summary.unlocks.map(u=>u.id));
     for(const unlocked of updated.unlocks.filter(u=>!unlockedBefore.has(u.id))){
-      const achievement=ACHIEVEMENTS.find(a=>a.id===unlocked.id);
+      const achievement=ALL_MUSCULATION_ACHIEVEMENTS.find(a=>a.id===unlocked.id);
       if(achievement)items.push({key:`achievement-${unlocked.id}`,title:'Succès débloqué !',
         details:[achievement.title,achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]});
     }
@@ -404,13 +410,45 @@ export default function App(){
     const updated=calculateSummary(next,nextChallenges.bonuses);
     const challengeUpdate=nextChallenges===challenges?undefined:nextChallenges;
     if(editingEntry)updateEntry(entry,challengeUpdate);
-    else storeEntry(entry,challengeUpdate);
+    else{
+      storeEntry(entry,challengeUpdate,true);
+      setTemplates(listEntryTemplates());
+    }
     setChallenges(nextChallenges);
     setEntries(next);
     clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
     setEditingEntry(null);
     go(editingEntry?'dashboard':'domain');
     musculationCelebrations(updated);
+  };
+  const openTemplates=(fromEntry:boolean)=>{
+    setTemplatePicker(fromEntry);
+    go('templates');
+  };
+  const closeTemplateEditor=()=>{
+    clearDraft(TEMPLATE_EDITOR_KEY);
+    setTemplateEditor(null);
+    go('templates');
+  };
+  const editTemplate=(template?:EntryTemplate)=>{
+    clearDraft(TEMPLATE_EDITOR_KEY);
+    setTemplateEditor(template??{id:newId(),name:'',items:[]});
+    go('template-editor');
+  };
+  const useTemplate=(template:EntryTemplate)=>{
+    const start=()=>{
+      try{
+        prepareEntryDraft(template.items,template.id);
+        clearDraft('musculation-active-edit');
+        setEditingEntry(null);setEditingItemId(null);
+        go('entry');
+      }catch(e){Alert.alert('Chargement impossible',String(e));}
+    };
+    if(loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length||editingEntry)Alert.alert('Remplacer la saisie en cours ?',
+      'Le chargement remplacera les modifications non enregistrées.',[
+        {text:'Conserver',style:'cancel'},{text:'Charger',style:'destructive',onPress:start},
+      ]);
+    else start();
   };
   const beginEdit=(entry:ActivityEntry,itemId:string)=>{
     saveDraft('musculation-active-edit',{entryId:entry.id,itemId});
@@ -419,16 +457,17 @@ export default function App(){
   const repeatSession=(session:DaySession)=>{
     const start=()=>{
       clearDraft('musculation-active-edit');
-      saveDraft('musculation-draft',copyExercises(session.entries.flatMap(entry=>entry.items)));
+      prepareEntryDraft(session.entries.flatMap(entry=>entry.items));
       setEditingEntry(null);setEditingItemId(null);setSessionInfo(null);go('entry');
     };
-    if(loadDraft<unknown[]>('musculation-draft')?.length)Alert.alert('Remplacer la saisie en cours ?',
+    if(loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length)Alert.alert('Remplacer la saisie en cours ?',
       'La séance choisie remplacera les exercices non enregistrés.',[
         {text:'Conserver',style:'cancel'},{text:'Remplacer',style:'destructive',onPress:start}]);
     else start();
   };
   const cancelEntry=()=>{
     const wasEditing=!!editingEntry;
+    if(!wasEditing)clearDraft(ENTRY_TEMPLATE_SOURCE_KEY);
     clearDraft(entryDraftKey);clearDraft('musculation-active-edit');setEditingItemId(null);
     setEditingEntry(null);go(wasEditing?'dashboard':'domain');
   };
@@ -461,17 +500,21 @@ export default function App(){
     <NavigationBar hidden />
     <View style={{paddingHorizontal:20,paddingTop:12,paddingBottom:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:p.line}}>
       <Pressable accessibilityLabel="Accueil" onPress={()=>go('home')}><Text style={{color:p.text,fontWeight:'900',fontSize:24}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
-      {screen!=='entry'&&(editingEntry||loadDraft<unknown[]>('musculation-draft')?.length)?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
+      {screen!=='entry'&&(editingEntry||loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length)?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
       <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.secondary,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><AvatarArt id={profile.avatar} size={44}/></Pressable>
     </View>
     <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
       {screen!=='home'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:16}}>
         <Action p={p} small label="← Retour" onPress={()=>{
           if(screen==='entry')go(editingEntry?'dashboard':'domain');
+          else if(screen==='templates')go(templatePicker?'entry':'domain');
+          else if(screen==='template-editor')Alert.alert('Quitter la saisie type ?', 'Les modifications non enregistrées seront perdues.',[
+            {text:'Continuer',style:'cancel'},{text:'Quitter',style:'destructive',onPress:closeTemplateEditor},
+          ]);
           else go(screen==='profile'||screen==='domain'||screen==='entretien'?'home':screen==='entretien-entry'||screen==='entretien-history'||screen==='entretien-catalog'||screen==='entretien-achievements'?'entretien':'domain');
         }}/>
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
-          {{changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier l’exercice':'Saisie en cours',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien','entretien-history':'Historique Entretien','entretien-catalog':'Activités Entretien','entretien-achievements':'Succès Entretien'}[screen]}
+          {{templates:'Saisies types','template-editor':'Éditer la saisie type',changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier l’exercice':'Saisie en cours',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien','entretien-history':'Historique Entretien','entretien-catalog':'Activités Entretien','entretien-achievements':'Succès Entretien'}[screen]}
         </Text>
         {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
       </View>:null}
@@ -583,17 +626,41 @@ export default function App(){
               <Text style={{color:p.text,fontWeight:'800',fontSize:12,marginTop:4}}>{label}</Text>
             </Pressable>)}
         </View>
+        <Action p={p} label="Saisies types" onPress={()=>openTemplates(false)}/>
         <DomainSkills p={p} summary={summary}/>
       </View>:null}
+      {screen==='templates'?<View>
+        <Action p={p} accent label="Créer une saisie type" onPress={()=>editTemplate()}/>
+        {templates.length===0?<Text style={{color:p.muted,marginTop:12}}>Aucune saisie type enregistrée.</Text>:
+          templates.map(template=><Card p={p} key={template.id}>
+            <Text style={{color:p.text,fontSize:18,fontWeight:'900'}}>{template.name}</Text>
+            <Text style={{color:p.muted,marginVertical:5}}>
+              {template.items.map(item=>getExercise(item.exerciseId)?.name??item.exerciseId).join(' · ')}
+            </Text>
+            <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+              <Action p={p} accent small label={templatePicker?'Charger':'Commencer la saisie'} onPress={()=>useTemplate(template)}/>
+              <Action p={p} small label="Modifier" onPress={()=>editTemplate(template)}/>
+            </View>
+          </Card>)}
+      </View>:null}
+      {screen==='template-editor'&&templateEditor?<EntryScreen key={templateEditor.id}
+        draftKey={TEMPLATE_EDITOR_KEY} p={p} previous={entries} favorites={profile.favorites} recents={recents}
+        bodyweightKg={profile.weightKg} template={templateEditor} onCommit={saveEntry} onCancel={closeTemplateEditor}
+        onSaveTemplate={template=>{
+          saveEntryTemplate(template);setTemplates(listEntryTemplates());closeTemplateEditor();
+        }}
+        onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>:null}
       {screen==='entry'?<EntryScreen key={entryDraftKey} draftKey={entryDraftKey} p={p} previous={entries.filter(e=>e.id!==editingEntry?.id)} favorites={profile.favorites} recents={recents}
         bodyweightKg={editingEntry?.bodyweightKg??profile.weightKg} editing={editingEntry?{...editingEntry,items:editingEntry.items.filter(item=>item.id===editingItemId)}:null} onCommit={saveEntry} onCancel={cancelEntry}
+        onLoadTemplate={editingEntry?undefined:()=>openTemplates(true)}
+        sourceName={editingEntry?undefined:templates.find(template=>template.id===loadDraft<string>(ENTRY_TEMPLATE_SOURCE_KEY))?.name}
         onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>:null}
       {screen==='exercises'?<View>
         <Text style={{color:p.muted,marginBottom:12}}>{EXERCISES.length} exercices · touche une ligne pour consulter les détails, ou l’étoile pour les favoris.</Text>
         <ExercisePicker p={p} favorites={profile.favorites} recent={recents} onChoose={setExerciseInfo}
           onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>
       </View>:null}
-      {screen==='achievements'?<View><Text style={{color:p.muted,marginBottom:13}}>{summary.unlocks.length} succès débloqués sur {ACHIEVEMENTS.length} · récompenses XP domaine</Text><AchievementList p={p} summary={summary}/></View>:null}
+      {screen==='achievements'?<View><Text style={{color:p.muted,marginBottom:13}}>{summary.unlocks.length} succès débloqués sur {ALL_MUSCULATION_ACHIEVEMENTS.length} · récompenses XP domaine</Text><AchievementList p={p} summary={summary}/></View>:null}
       {screen==='dashboard'?<View>
         <Text style={{color:p.muted,marginBottom:13}}>{entries.length} saisies · {fmt(summary.totalVolumeKg)} kg cumulés · {fmt(summary.totalCardioMinutes)} min de cardio</Text>
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
