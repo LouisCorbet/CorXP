@@ -1,13 +1,4 @@
-const {execFileSync}=require('node:child_process');
-const {resolve}=require('node:path');
-const repoRoot=resolve(__dirname,'..');
-function git(...args){try{return execFileSync('git',args,{cwd:repoRoot,encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim()}catch{return ''}}
-const changelog=git('log','-n','60','--no-merges','--pretty=format:%h%x09%s').split('\n').filter(Boolean).map(line=>{
-  const [hash,...rest]=line.split('\t');
-  const subject=rest.join('\t').trim();
-  const match=/^(feat|fix|perf|refactor|docs|build|chore|test)(?:\([^)]*\))?!?:\s*(.+)$/i.exec(subject);
-  return {hash,type:match?match[1].toLowerCase():'other',title:match?match[2]:subject};
-}).filter(entry=>entry.title && !['chore','test','build','docs'].includes(entry.type)).slice(0,24);
+const changelog = require('./changelog.json');
 const iconThemes=['earth','ocean','forest','ember','neon'];
 const alternateIcons=Object.fromEntries(iconThemes.map(name=>[name,{
   android:{
@@ -19,6 +10,9 @@ const alternateIcons=Object.fromEntries(iconThemes.map(name=>[name,{
 }]));
 const release = require('./package.json');
 const version = process.env.CORXP_VERSION ?? release.version;
+if (changelog[0]?.version !== release.version) {
+  throw new Error('La version du changelog doit correspondre à mobile/package.json');
+}
 const isWindows = process.platform === 'win32';
 const versionCode = Number(process.env.CORXP_VERSION_CODE ?? release.corxp.androidVersionCode);
 

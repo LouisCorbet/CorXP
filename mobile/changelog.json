@@ -1,0 +1,22 @@
+[
+  {
+    "version": "0.2.0",
+    "changes": [
+      "Défis Musculation de 24 h et de 7 jours, avec 52 défis par durée, progression, validation, historique et multiplicateurs d’XP cumulables sur leurs fenêtres.",
+      "Quatre succès liés aux défis et quatre défis liés aux succès. Vignettes illustrées, vert sauge pour les défis 24 h et terracotta rosé pour les hebdomadaires.",
+      "Saisies types Musculation : création, renommage et modification, chargement depuis la liste ou la saisie, puis mise à jour du modèle à la validation.",
+      "Comparaison des XP cumulées des compétences dans Musculation et Entretien, avec un switch vers la progression du niveau en cours.",
+      "Mode clair ou sombre indépendant des couleurs du thème, avec des fonds et textes communs à chaque mode.",
+      "Chrono de repos fixe en haut de la saisie, puis flottant et dépliable hors écran. La bulle Android ramène à la saisie en cours.",
+      "Quitter la modification d’une saisie abandonne les changements en cours.",
+      "Version et changelog suivis dans le dépôt. La compilation et la publication reprennent le même numéro automatiquement. Correction de la syntaxe du calcul de version PowerShell."
+    ]
+  },
+  {
+    "version": "0.1.31",
+    "changes": [
+      "XP de Musculation calculées à partir des étalons 10RM, puis réparties par muscle selon sa contribution.",
+      "Affichage des étalons et du détail des XP dans les exercices. Ajustements du chrono de repos et de son déplacement."
+    ]
+  }
+]

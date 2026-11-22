@@ -598,16 +598,12 @@ export default function App(){
       {screen==='changelog'?<View>
         <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
         <Text style={{color:p.muted,marginBottom:12}}>Historique des changements de l'application, du plus récent au plus ancien.</Text>
-        {((Constants.expoConfig?.extra?.changelog as {type:string;title:string;hash?:string}[]|undefined)?.length ? (Constants.expoConfig?.extra?.changelog as {type:string;title:string;hash?:string}[]) : [{type:'feat',title:'Catalogue d’exercices enrichi, illustrations et navigation améliorées.'}]).map((entry,index)=>{
-          const kind=entry.type==='fix'?'FIX':entry.type==='feat'?'FEAT':entry.type==='perf'?'PERF':entry.type==='refactor'?'REFACTOR':'AUTRE';
-          const chip=entry.type==='fix'?'#D97B73':entry.type==='feat'?p.accent:entry.type==='perf'?'#74B8A3':p.muted;
-          return <View key={entry.hash??index} style={{backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:13,padding:13,marginBottom:9,flexDirection:'row',alignItems:'flex-start',gap:10}}>
-            <View style={{backgroundColor:chip+'24',borderColor:chip,borderWidth:1,borderRadius:7,paddingHorizontal:7,paddingVertical:4,minWidth:54,alignItems:'center'}}>
-              <Text style={{color:chip,fontWeight:'900',fontSize:10}}>{kind}</Text>
-            </View>
-            <Text style={{color:p.text,fontSize:14,lineHeight:20,flex:1}}>{entry.title}</Text>
-          </View>;
-        })}
+        {(Constants.expoConfig?.extra?.changelog as {version:string;changes:string[]}[]|undefined)?.map(release=>
+          <Card key={release.version} p={p}>
+            <Text style={{color:p.accent,fontSize:17,fontWeight:'900',marginBottom:8}}>Version {release.version}</Text>
+            {release.changes.map(change=><Text key={change} style={{color:p.text,lineHeight:21,marginBottom:6}}>• {change}</Text>)}
+          </Card>
+        )}
       </View>:null}
       {screen==='profile'?<View>
         <Text style={{color:p.muted,marginBottom:8}}>Personnalise ton personnage, tes couleurs et tes rappels.</Text>
