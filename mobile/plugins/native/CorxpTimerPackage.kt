@@ -18,6 +18,11 @@ class CorxpTimerPermissions(context: ReactApplicationContext) : ReactContextBase
     (reactApplicationContext.getSystemService(Context.ALARM_SERVICE) as AlarmManager).canScheduleExactAlarms()
 
   init {
+    context.addLifecycleEventListener(object : LifecycleEventListener {
+      override fun onHostResume() = CorxpTimerOverlayService.setAppVisible(true)
+      override fun onHostPause() = CorxpTimerOverlayService.setAppVisible(false)
+      override fun onHostDestroy() = CorxpTimerOverlayService.setAppVisible(false)
+    })
     context.addActivityEventListener(object : BaseActivityEventListener() {
       override fun onActivityResult(activity: Activity, request: Int, result: Int, data: Intent?) {
         if (request == requestCode) {
@@ -29,6 +34,43 @@ class CorxpTimerPermissions(context: ReactApplicationContext) : ReactContextBase
   }
 
   override fun getName() = "CorxpTimerPermissions"
+
+  @ReactMethod
+  fun canDrawOverlay(promise: Promise) = promise.resolve(Settings.canDrawOverlays(reactApplicationContext))
+
+  @ReactMethod
+  fun openOverlaySettings(promise: Promise) {
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "Ouvre CorXP pour autoriser le chrono flottant.")
+      return
+    }
+    try {
+      activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${activity.packageName}")))
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject("OVERLAY_SETTINGS", "Impossible d’ouvrir l’autorisation du chrono flottant.", error)
+    }
+  }
+
+  @ReactMethod
+  fun syncOverlay(deadline: Double, promise: Promise) {
+    val context = reactApplicationContext
+    val intent = Intent(context, CorxpTimerOverlayService::class.java)
+    val until = deadline.toLong()
+    try {
+      if (until <= System.currentTimeMillis() || !Settings.canDrawOverlays(context)) {
+        context.stopService(intent)
+      } else {
+        intent.putExtra(CorxpTimerOverlayService.DEADLINE, until)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+        else context.startService(intent)
+      }
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject("TIMER_OVERLAY", "Impossible d’afficher le chrono flottant.", error)
+    }
+  }
 
   @ReactMethod
   fun ensurePermission(promise: Promise) {

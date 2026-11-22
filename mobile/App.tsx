@@ -1,9 +1,10 @@
+import { openRestTimerOverlaySettings, syncRestTimerOverlay } from './src/services/restTimer';
 import { SkillTotalXpBar, SkillXpSwitch } from './src/components/SkillXpComparison';
 import { ChallengePanel, formatMultiplier } from './src/components/ChallengePanel';
 import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line } from 'react-native-svg';
-import { Alert, Animated, AppState, BackHandler, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
+import { Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
@@ -301,6 +302,22 @@ export default function App(){
     }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
   },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme]);
+  useEffect(()=>{
+    if(!ready)return;
+    const refreshTimer=()=>void syncRestTimerOverlay(loadDraft<number>('rest-timer-deadline'));
+    const openTimerEntry=(url:string|null|undefined)=>{
+      if(url==='corxp://rest-timer'){
+        setInfo(false);setExerciseInfo(null);setSessionInfo(null);setScreen('entry');
+      }
+    };
+    let mounted=true;
+    void Linking.getInitialURL().then(url=>{if(mounted)openTimerEntry(url);})
+      .catch(error=>console.warn('CorXP lien chrono',error));
+    const links=Linking.addEventListener('url',event=>openTimerEntry(event.url));
+    const activity=AppState.addEventListener('change',state=>{if(state==='active')refreshTimer();});
+    refreshTimer();
+    return ()=>{mounted=false;links.remove();activity.remove();};
+  },[ready]);
   useEffect(()=>{
     if(!ready)return;
     const refresh=()=>{
@@ -619,6 +636,8 @@ export default function App(){
         <Action p={p} label="Voir le changelog" onPress={()=>go('changelog')}/>
         {section('Notifications')}
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
+        <Action p={p} label="Autorisation du chrono flottant" onPress={()=>void openRestTimerOverlaySettings()
+          .catch(error=>Alert.alert('Chrono flottant',String(error)))}/>
       </View>:null}
       {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} onHistory={()=>go('entretien-history')} onAchievements={()=>go('entretien-achievements')} onCatalog={()=>go('entretien-catalog')}/>:null}
       {screen==='entretien-history'?<EntretienHistory p={p} entries={entretienEntries} onEntry={openEntretienEntry} onDelete={removeEntretien}/>:null}
