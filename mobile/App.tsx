@@ -738,7 +738,7 @@ export default function App(){
       </View>:null}
     </ModalFrame>
     {ready&&['domain','entry','exercises','achievements','dashboard'].includes(screen)?
-      <ChallengePanel p={p} state={challenges} entries={entries} weightKg={profile.weightKg} onConfirm={confirmChallenge}/>:null}
+      <ChallengePanel p={p} dark={profile.colorMode==='dark'} state={challenges} entries={entries} weightKg={profile.weightKg} onConfirm={confirmChallenge}/>:null}
     <ModalFrame visible={!!sessionInfo} onClose={closeModal} p={p}>
       {sessionInfo?<View>
         <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`}/>
