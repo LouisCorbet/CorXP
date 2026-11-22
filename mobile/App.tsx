@@ -15,7 +15,7 @@ import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLES, type Skill } from './src/domain/musculation';
 import { listEntryTemplates, saveEntryTemplate, prepareEntryDraft, loadChallenges, saveChallenges, ensureActivitySchema, listEntries, loadProfile, saveProfile, storeEntry, updateEntry, deleteEntry, loadReminder, saveReminder, DEFAULT_REMINDER, type ReminderSettings } from './src/data/activityStore';
-import { scheduleMotivation } from './src/services/reminders';
+import { scheduleMotivation, scheduleChallengeReminder, type ChallengeReminder } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
 import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
@@ -34,6 +34,11 @@ import { calculateEntretien, entretienProgress, ENTRETIEN_SKILLS, ENTRETIEN_ACHI
 import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
 type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'templates'|'template-editor'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
+const CHALLENGE_REMINDER_DEFAULTS:Record<ChallengeReminder,ReminderSettings>={
+  daily:{...DEFAULT_REMINDER,weekdays:[1,2,3,4,5,6,7]},
+  weekly:{...DEFAULT_REMINDER,weekdays:[2]},
+};
+const challengeReminderKey=(kind:ChallengeReminder)=>`challenge-reminder-${kind}`;
 const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(n);
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',colorMode:'dark',favorites:[]};
@@ -232,6 +237,7 @@ export default function App(){
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
   const [nameDraft,setNameDraft]=useState(''),[weightDraft,setWeightDraft]=useState('70');
+  const [challengeReminders,setChallengeReminders]=useState(CHALLENGE_REMINDER_DEFAULTS);
   const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
   const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
@@ -266,6 +272,10 @@ export default function App(){
         clearDraft(`musculation-edit-${editTarget.entryId}-${editTarget.itemId}`);
         clearDraft('musculation-active-edit');
       }
+      setChallengeReminders({
+        daily:loadDraft<ReminderSettings>(challengeReminderKey('daily'))??CHALLENGE_REMINDER_DEFAULTS.daily,
+        weekly:loadDraft<ReminderSettings>(challengeReminderKey('weekly'))??CHALLENGE_REMINDER_DEFAULTS.weekly,
+      });
       setReminder(loadReminder());ensureEntretienSchema();setEntretienEntries(listEntretienEntries());setEntretienFavorites(listEntretienFavorites());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
@@ -418,6 +428,12 @@ export default function App(){
       if(newCelebrations.length)setCelebrations(queue=>[...queue,...newCelebrations]);
       if(entretienEditing){setEntretienEditing(null);go('entretien-history');}
     }catch(e){Alert.alert('Enregistrement impossible',String(e));}
+  };
+  const updateChallengeReminder=async(kind:ChallengeReminder,next:ReminderSettings)=>{
+    await scheduleChallengeReminder(kind,next);
+    saveDraft(challengeReminderKey(kind),next);
+    setChallengeReminders(current=>({...current,[kind]:next}));
+    Alert.alert('Rappel de défi enregistré',next.enabled?'Notification programmée.':'Notification désactivée.');
   };
   const updateReminder=async(next:ReminderSettings)=>{
     await scheduleMotivation(next,progress.level);
@@ -660,7 +676,12 @@ export default function App(){
         <Text style={{color:p.muted,marginBottom:7}}>Version {Constants.expoConfig?.version??'développement'}</Text>
         <Action p={p} label="Voir le changelog" onPress={()=>go('changelog')}/>
         {section('Notifications')}
-        <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}/>
+        <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}
+          description="Une notification locale qui rappelle ton niveau et te motive à progresser, les jours choisis."/>
+        <ReminderSettingsPanel p={p} title="Défis 24 h" settings={challengeReminders.daily}
+          onSave={next=>updateChallengeReminder('daily',next)}/>
+        <ReminderSettingsPanel p={p} title="Défis hebdomadaires" singleDay settings={challengeReminders.weekly}
+          onSave={next=>updateChallengeReminder('weekly',next)}/>
         <Action p={p} label="Autorisation du chrono flottant" onPress={()=>void openRestTimerOverlaySettings()
           .catch(error=>Alert.alert('Chrono flottant',String(error)))}/>
       </View>:null}

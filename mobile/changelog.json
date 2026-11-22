@@ -1,9 +1,10 @@
 [
   {
-    "version": "0.2.1",
+    "version": "0.3.0",
     "changes": [
       "La vue Top compétences classe les compétences de Musculation et d’Entretien par XP cumulées décroissantes.",
-      "Le chrono fixe occupe toute la largeur de la zone de saisie."
+      "Le chrono fixe occupe toute la largeur de la zone de saisie.",
+      "Rappels des défis configurables dans le profil : jours et heure pour les défis 24 h, jour et heure pour les défis hebdomadaires."
     ]
   },
   {
