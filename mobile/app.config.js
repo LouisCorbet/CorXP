@@ -40,7 +40,12 @@ module.exports = {
     userInterfaceStyle: 'automatic',
     android: {
       package: 'fr.louiscorbet.corxp',
-      permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
+      permissions: [
+        'android.permission.SCHEDULE_EXACT_ALARM',
+        'android.permission.SYSTEM_ALERT_WINDOW',
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_SPECIAL_USE'
+      ],
       adaptiveIcon: {
         foregroundImage: './assets/icons/dark-foreground.png',
         monochromeImage: './assets/icons/dark-monochrome.png',

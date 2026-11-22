@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import ts from 'typescript';
 
 // Exercise the actual service with native boundaries stubbed: no simulator or real alarms in unit tests.
-function service({granted=true,requested=true,exact=true,scheduleError=false}={}){
+function service({granted=true,requested=true,exact=true,scheduleError=false,overlay=false,overlayAllowed=true}={}){
   const calls=[],drafts=new Map();
   const notifications={
     AndroidImportance:{MAX:7},AndroidAudioUsage:{ALARM:4},AndroidAudioContentType:{SONIFICATION:4},
@@ -17,8 +17,15 @@ function service({granted=true,requested=true,exact=true,scheduleError=false}={}
   };
   const modules={
     'expo-notifications':notifications,
-    'react-native':{Platform:{OS:'android'},NativeModules:{CorxpTimerPermissions:{ensurePermission:async()=>exact}}},
-    '../data/draftStore':{saveDraft:(key,value)=>drafts.set(key,value)}
+    'react-native':{Platform:{OS:'android'},Alert:{alert:(...args)=>calls.push(['alert',...args])},NativeModules:{CorxpTimerPermissions:{
+      ensurePermission:async()=>exact,
+      ...(overlay?{
+        syncOverlay:async deadline=>calls.push(['overlay',deadline]),
+        canDrawOverlay:async()=>overlayAllowed,
+        openOverlaySettings:async()=>calls.push(['overlay-settings']),
+      }:{})
+    }}},
+    '../data/draftStore':{loadDraft:key=>drafts.get(key)??null,saveDraft:(key,value)=>drafts.set(key,value)}
   };
   const source=ts.transpileModule(fs.readFileSync(new URL('../src/services/restTimer.ts',import.meta.url),'utf8'),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}
@@ -62,4 +69,24 @@ test('échec de programmation ne remplace pas la date sauvegardée',async()=>{
   const s=service({scheduleError:true});
   await assert.rejects(s.scheduleRestTimer(Date.now()+60000),/schedule failed/);
   assert.equal(s.drafts.size,0);
+});
+
+test('le chrono flottant reçoit la même échéance que l’alarme et disparaît au reset',async()=>{
+  const s=service({overlay:true});
+  const deadline=Date.now()+60000;
+  await s.scheduleRestTimer(deadline);
+  await s.scheduleRestTimer(null);
+  assert.deepEqual(s.calls.filter(call=>call[0]==='overlay'),[['overlay',deadline],['overlay',0]]);
+});
+
+test('l’autorisation de superposition est facultative et proposée une seule fois',async()=>{
+  const s=service({overlay:true,overlayAllowed:false});
+  const deadline=Date.now()+60000;
+  await s.scheduleRestTimer(deadline);
+  await Promise.resolve();
+  await s.scheduleRestTimer(deadline+30000);
+  await Promise.resolve();
+  assert.equal(s.calls.filter(call=>call[0]==='alert').length,1);
+  assert.equal(s.calls.filter(call=>call[0]==='schedule').length,2);
+  assert.equal(s.drafts.get('rest-timer-deadline'),deadline+30000);
 });

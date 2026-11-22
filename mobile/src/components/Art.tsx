@@ -1,4 +1,4 @@
-import { PALETTES } from '../domain/themes';
+import { paletteFor, type ColorMode, type Theme } from '../domain/themes';
 import React from 'react';
 import Svg, { Ellipse, Circle, G, Line, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import type { Contribution } from '../domain/musculation';
@@ -116,15 +116,15 @@ export function AvatarArt({id,size=56}:{id:string;size?:number}){
   </Svg>;
 }
 
-export function ThemeArt({theme,size=100}:{theme:string;size?:number}){
+export function ThemeArt({theme,mode,size=100}:{theme:Theme;mode:ColorMode;size?:number}){
   // Vignettes cohérentes : aperçu d'interface avec vrais contrastes de chaque palette.
-  const p=PALETTES[theme as keyof typeof PALETTES]??PALETTES.dark;
+  const p=paletteFor(theme,mode);
   const t={bg:p.bg,surface:p.raised,accent:p.accent,secondary:p.secondary,ink:p.text};
   return <Svg width={size} height={size*0.68} viewBox="0 0 160 108">
     <Rect x="1" y="1" width="158" height="106" rx="12" fill={t.bg}/>
     <Rect x="11" y="10" width="138" height="15" rx="5" fill={t.surface}/>
     <Circle cx="21" cy="17.5" r="4" fill={t.accent}/><Rect x="32" y="15" width="51" height="5" rx="2.5" fill={t.ink} opacity={0.7}/>
-    <Rect x="11" y="34" width="85" height="58" rx="8" fill={t.surface}/>
+    <Rect x="11" y="34" width="85" height="58" rx="8" fill={p.highlight}/>
     <Rect x="20" y="44" width="44" height="7" rx="3" fill={t.ink} opacity={0.85}/>
     <Rect x="20" y="57" width="66" height="4" rx="2" fill={t.ink} opacity={0.3}/>
     <Rect x="20" y="67" width="52" height="4" rx="2" fill={t.ink} opacity={0.3}/>

@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { type ActivityEntry, type EntryExercise, type StrengthSet, type TimedSet, localCalendarDay, newId, isTimedSet, calculateEntry } from '../domain/activity';
 import { type Exercise, getExercise } from '../domain/exercises';
 import { Action, ExercisePicker, type UiPalette } from './ExercisePicker';
 import { ExerciseArt } from './Art';
 import { LOAD_CONVENTIONS } from '../domain/exerciseReferences';
-import { lastExerciseSets } from '../domain/entryDraft';
+import { lastExerciseSets, type EntryTemplate } from '../domain/entryDraft';
 import { loadDraft, saveDraft } from '../data/draftStore';
 
 type NumericEdit={title:string;value:string;onApply:(value:number)=>void;integer?:boolean};
@@ -37,9 +37,10 @@ function NumericPad({edit,onClose,p}:{edit:NumericEdit|null;onClose:()=>void;p:U
     </View>
   </Modal>;
 }
-export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents,editing,draftKey}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[];editing?:ActivityEntry|null;draftKey:string}){
-  const [items,setItemsState]=useState<EntryExercise[]>(()=>loadDraft<EntryExercise[]>(draftKey)??editing?.items??[]);
-  const [picking,setPicking]=useState(()=>!editing&&!loadDraft<EntryExercise[]>(draftKey)?.length),[edit,setEdit]=useState<NumericEdit|null>(null),[busy,setBusy]=useState(false);
+export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites,onToggleFavorite,recents,editing,draftKey,template,onSaveTemplate,onLoadTemplate,sourceName}:{p:UiPalette;bodyweightKg:number;previous:ActivityEntry[];onCommit:(entry:ActivityEntry)=>void;onCancel:()=>void;favorites:string[];onToggleFavorite:(id:string)=>void;recents:string[];editing?:ActivityEntry|null;draftKey:string;template?:EntryTemplate;onSaveTemplate?:(template:EntryTemplate)=>void;onLoadTemplate?:()=>void;sourceName?:string}){
+  const [items,setItemsState]=useState<EntryExercise[]>(()=>loadDraft<EntryExercise[]>(draftKey)??editing?.items??template?.items??[]);
+  const [picking,setPicking]=useState(()=>!editing&&!(loadDraft<EntryExercise[]>(draftKey)??template?.items)?.length),[edit,setEdit]=useState<NumericEdit|null>(null),[busy,setBusy]=useState(false);
+  const [templateName,setTemplateName]=useState(template?.name??'');
   const itemsRef=useRef(items);
   const setItems=(update:EntryExercise[]|((old:EntryExercise[])=>EntryExercise[]))=>{
     const next=typeof update==='function'?update(itemsRef.current):update;
@@ -93,16 +94,28 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     if(!Number.isFinite(bodyweightKg)||bodyweightKg<=0){Alert.alert('Profil','Renseigne un poids valide dans ton profil.');return;}
     const active=items.map(i=>({...i,sets:i.sets.filter(s=>isTimedSet(s)?s.seconds>0:s.reps>0)})).filter(i=>i.sets.length);
     if(!active.length){Alert.alert('Saisie vide','Ajoute un exercice et au moins une série.');return;}
+    const name=templateName.trim();
+    if(template&&!name){Alert.alert('Nom requis','Donne un nom à ta saisie type.');return;}
     const now=new Date();
     const entry:ActivityEntry=editing?{...editing,items:active}:{id:newId(),createdAt:now.toISOString(),localDay:localCalendarDay(now),bodyweightKg,items:active};
     setBusy(true);
-    try{onCommit(entry);}catch(err){setBusy(false);Alert.alert('Erreur d’enregistrement',String(err));}
+    try{
+      if(template&&onSaveTemplate){
+        calculateEntry(entry);
+        onSaveTemplate({...template,name,items:active});
+      }else onCommit(entry);
+    }catch(err){setBusy(false);Alert.alert('Erreur d’enregistrement',String(err));}
   };
-  const confirmCancel=()=>Alert.alert('Annuler la saisie ?',editing?'Les modifications non enregistrées seront perdues.':'Toutes les séries non enregistrées seront perdues.',[
+  const confirmCancel=()=>Alert.alert(template?'Annuler les modifications de la saisie type ?':'Annuler la saisie ?',editing||template?'Les modifications non enregistrées seront perdues.':'Toutes les séries non enregistrées seront perdues.',[
     {text:'Continuer la saisie',style:'cancel'},
     {text:'Annuler la saisie',style:'destructive',onPress:onCancel}
   ]);
-  return <View style={{gap:12,paddingTop:48}}>
+  return <View style={{gap:12,paddingTop:template?0:48}}>
+    {template?<TextInput value={templateName} onChangeText={setTemplateName} placeholder="Nom de la saisie type"
+      accessibilityLabel="Nom de la saisie type" placeholderTextColor={p.muted}
+      style={{color:p.text,backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12}}/>:null}
+    {onLoadTemplate?<Action p={p} label="Charger avec une saisie type" onPress={onLoadTemplate}/>:null}
+    {sourceName?<Text style={{color:p.muted}}>Saisie type utilisée : {sourceName}</Text>:null}
 
     {items.map(item=>{
       const ex=getExercise(item.exerciseId)!;
@@ -151,9 +164,9 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
       <View style={{flex:1,marginRight:4}}><Pressable onPress={confirmCancel}
   style={({pressed})=>({backgroundColor:pressed?'#8D2020':'#B52B37',paddingVertical:13,paddingHorizontal:5,borderRadius:11,alignItems:'center'})}>
-  <Text style={{color:'#FFFFFF',fontWeight:'900',fontSize:13}}>Annuler la saisie</Text>
+  <Text style={{color:'#FFFFFF',fontWeight:'900',fontSize:13}}>{template?'Annuler':'Annuler la saisie'}</Text>
 </Pressable></View>
-      {items.length>0?<View style={{flex:1}}><Action p={p} accent label={busy?'Enregistrement…':editing?'Enregistrer':'Valider'} onPress={commit}/></View>:null}
+      {items.length>0?<View style={{flex:1}}><Action p={p} accent label={busy?'Enregistrement…':template?'Enregistrer la saisie type':editing?'Enregistrer':'Valider'} onPress={commit}/></View>:null}
     </View>
     <NumericPad edit={edit} onClose={()=>setEdit(null)} p={p}/>
   </View>;

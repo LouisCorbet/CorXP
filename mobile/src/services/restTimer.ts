@@ -1,9 +1,43 @@
 import * as Notifications from 'expo-notifications';
-import { NativeModules, Platform } from 'react-native';
-import { saveDraft } from '../data/draftStore';
+import { Alert, NativeModules, Platform } from 'react-native';
+import { loadDraft, saveDraft } from '../data/draftStore';
 
 const CHANNEL='corxp-rest-timer-v1';
 const IDENTIFIER='corxp-rest-timer';
+
+type TimerOverlay = {
+  canDrawOverlay?: ()=>Promise<boolean>;
+  openOverlaySettings?: ()=>Promise<void>;
+  syncOverlay?: (deadline:number)=>Promise<void>;
+};
+const overlayNative=():TimerOverlay|undefined=>
+  Platform.OS==='android'?NativeModules.CorxpTimerPermissions:undefined;
+
+export async function openRestTimerOverlaySettings():Promise<void>{
+  const open=overlayNative()?.openOverlaySettings;
+  if(!open)throw new Error('Installe une compilation Android récente de CorXP.');
+  await open();
+}
+
+export async function syncRestTimerOverlay(deadline:number|null,offerPermission=false):Promise<void>{
+  try{
+    const native=overlayNative();
+    if(!native?.syncOverlay)return;
+    await native.syncOverlay(deadline??0);
+    if(offerPermission&&deadline!==null&&native.canDrawOverlay
+      && !loadDraft<boolean>('rest-timer-overlay-offered') && !await native.canDrawOverlay()){
+      saveDraft('rest-timer-overlay-offered',true);
+      Alert.alert('Afficher le chrono hors de CorXP ?',
+        'Autorise CorXP à s’afficher par-dessus les autres applications pour garder le décompte visible.',[
+          {text:'Plus tard',style:'cancel'},
+          {text:'Ouvrir les réglages',onPress:()=>void openRestTimerOverlaySettings()
+            .catch(error=>Alert.alert('Chrono flottant',String(error)))},
+        ]);
+    }
+  }catch(error){
+    console.warn('CorXP chrono flottant',error);
+  }
+}
 
 /** Native scheduling keeps the sound independent of the JS runtime and lock screen. */
 export async function ensureRestTimerPermissions():Promise<void>{
@@ -35,4 +69,5 @@ export async function scheduleRestTimer(deadline:number|null):Promise<void>{
       ...(Platform.OS==='android'?{channelId:CHANNEL,delivery:'alarmClock' as const}:{})}
   });
   saveDraft('rest-timer-deadline',deadline);
+  void syncRestTimerOverlay(deadline,true);
 }
