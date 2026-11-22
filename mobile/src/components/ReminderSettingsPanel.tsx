@@ -5,7 +5,7 @@ import type { ReminderSettings } from '../data/activityStore';
 import { Action, type UiPalette } from './ExercisePicker';
 
 const DAYS=[['Dim',1],['Lun',2],['Mar',3],['Mer',4],['Jeu',5],['Ven',6],['Sam',7]] as const;
-export function ReminderSettingsPanel({p,settings,onSave}:{p:UiPalette;settings:ReminderSettings;onSave:(next:ReminderSettings)=>Promise<void>}){
+export function ReminderSettingsPanel({p,settings,onSave,title='Rappel de progression',description,singleDay=false}:{p:UiPalette;settings:ReminderSettings;onSave:(next:ReminderSettings)=>Promise<void>;title?:string;description?:string;singleDay?:boolean}){
   const [enabled,setEnabled]=useState(settings.enabled);
   const [days,setDays]=useState<number[]>(settings.weekdays);
   const [hour,setHour]=useState(String(settings.hour).padStart(2,'0'));
@@ -29,16 +29,16 @@ export function ReminderSettingsPanel({p,settings,onSave}:{p:UiPalette;settings:
     finally{setBusy(false);}
   };
   return <View style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:15,padding:14,gap:9}}>
-    <Text style={{color:p.text,fontWeight:'800',fontSize:16}}>Rappel de progression</Text>
-    <Text style={{color:p.muted,fontSize:12}}>Une notification locale qui rappelle ton niveau et te motive à progresser, les jours choisis.</Text>
+    <Text style={{color:p.text,fontWeight:'800',fontSize:16}}>{title}</Text>
+    {description?<Text style={{color:p.muted,fontSize:12}}>{description}</Text>:null}
     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
       <Text style={{color:p.text}}>Activer les rappels</Text>
       <Action p={p} small accent={enabled} label={enabled?'Activés':'Désactivés'} onPress={()=>setEnabled(v=>!v)}/>
     </View>
-    <Text style={{color:p.muted,fontWeight:'700'}}>Jours de la semaine</Text>
+    <Text style={{color:p.muted,fontWeight:'700'}}>{singleDay?'Jour de la semaine':'Jours de la semaine'}</Text>
     <View style={{flexDirection:'row',flexWrap:'wrap'}}>
       {DAYS.map(([name,day])=><Action key={day} p={p} small label={name} accent={days.includes(day)}
-        onPress={()=>setDays(v=>v.includes(day)?v.filter(d=>d!==day):[...v,day])}/>)}
+        onPress={()=>setDays(v=>singleDay?[day]:v.includes(day)?v.filter(d=>d!==day):[...v,day])}/>)}
     </View>
     <Text style={{color:p.muted,fontWeight:'700'}}>Heure du rappel</Text>
     <View style={{alignItems:'flex-start'}}>

@@ -67,6 +67,9 @@ function TaskRow({task,p,favorite,onStar,onPress}:{task:EntretienTask;p:UiPalett
 export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{p:UiPalette;entries:EntretienEntry[];onHistory:()=>void;onAchievements:()=>void;onCatalog:()=>void}){
  const [showTotalXp,setShowTotalXp]=useState(false);
  const summary=calculateEntretien(entries),progress=entretienProgress(summary.domainXp);
+ const orderedSkills=showTotalXp
+  ? [...ENTRETIEN_SKILLS].sort((a,b)=>summary.skills[b]-summary.skills[a])
+  : ENTRETIEN_SKILLS;
  const maxSkillXp=Math.max(0,...ENTRETIEN_SKILLS.map(skill=>summary.skills[skill]));
  const shortcuts=[['Historique','▤',onHistory],['Succès','✦',onAchievements],['Activités','◆',onCatalog]] as const;
  return <View>
@@ -89,7 +92,7 @@ export function EntretienDomain({p,entries,onHistory,onAchievements,onCatalog}:{
   <Text style={{color:p.text,fontSize:19,fontWeight:'900',marginBottom:10}}>Compétences</Text>
   <SkillXpSwitch p={p} total={showTotalXp} onChange={setShowTotalXp}/>
   <View style={{backgroundColor:p.card,borderWidth:1,borderColor:p.line,borderRadius:16,padding:14}}>
-   {ENTRETIEN_SKILLS.map((skill,index)=><View key={skill} style={{marginBottom:index===ENTRETIEN_SKILLS.length-1?0:15}}>
+   {orderedSkills.map((skill,index)=><View key={skill} style={{marginBottom:index===orderedSkills.length-1?0:15}}>
     <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
      <Text style={{color:p.text,fontWeight:'700',fontSize:13}}>{ENTRETIEN_LABELS[skill]}</Text>
      <Text style={{color:p.accent,fontWeight:'800',fontSize:12}}>Niv. {entretienProgress(summary.skills[skill]).level}</Text>
