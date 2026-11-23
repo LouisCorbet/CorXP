@@ -1,11 +1,18 @@
+import type { Goal, Preference } from './challengeGoals';
 export type Cadence = 'daily' | 'weekly';
-export type Metric = 'series' | 'reps' | 'cardio' | 'gainage';
-export type Attestation = 'water' | 'sleep' | 'protein';
+export type Metric = 'series' | 'reps' | 'cardio' | 'gainage' | 'kg' | 'low-cardio' | 'medium-cardio' | 'high-cardio' | 'timed';
+export type Attestation = 'water' | 'sleep' | 'protein' | 'lean-protein' | 'calories' | 'water-breaks';
 export type Rule =
   | { type: 'total'; metric: Metric; target: number; group?: string; exercises?: number; days?: number }
   | { type: 'exercise'; target: number; series: number; days?: number; inactiveDays?: number }
   | { type: 'days'; target: number; rules: Rule[] }
   | { type: 'achievement'; target: number }
+  | { type: 'record'; metric:'reps'|'load'|'repeat'; target:number; minimumReps:number }
+  | { type: 'discovery'; target:number; inactiveDays?:number }
+  | { type: 'measure'; fat:boolean }
+  | { type: 'attendance'; target:number; activity:'all'|'strength'|'cardio'; spread?:boolean }
+  | { type: 'block'; metric:'cardio'|'low-cardio'|'medium-cardio'|'high-cardio'; target:number; count:number }
+  | { type: 'template'; target:number }
   | { type: 'attest'; key: Attestation };
 
 export type Challenge = {
@@ -14,6 +21,8 @@ export type Challenge = {
   name: string;
   multiplier: number;
   rules: Rule[];
+  profiles?:readonly Goal[];
+  preference?:Preference;
 };
 
 const total = (metric: Metric, target: number, options: {group?: string; exercises?: number; days?: number} = {}): Rule =>
@@ -139,7 +148,7 @@ const weekly: Definition[] = [
   ['all','La semaine des trois compteurs',2.5,total('series',36,{days:3}),c(60,3),g(8,2)],
 ];
 
-export const CHALLENGES: Record<Cadence, Challenge[]> = {
+export const LEGACY_CHALLENGES: Record<Cadence, Challenge[]> = {
   daily: daily.map(([id,name,multiplier,...rules])=>({id,cadence:'daily',name,multiplier,rules})),
   weekly: weekly.map(([id,name,multiplier,...rules])=>({id,cadence:'weekly',name,multiplier,rules})),
 };

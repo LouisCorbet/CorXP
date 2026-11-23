@@ -18,6 +18,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
 import kotlin.math.roundToInt
@@ -40,6 +42,7 @@ class CorxpTimerOverlayService : Service() {
   }
 
   private var deadline: Long = 0
+  private var bubblePosition: Pair<Int, Int>? = null
   private var bubble: TextView? = null
   private val tick = Runnable { render() }
   private val windows by lazy { getSystemService(WindowManager::class.java) }
@@ -135,9 +138,46 @@ class CorxpTimerOverlayService : Service() {
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
       PixelFormat.TRANSLUCENT
     ).apply {
-      gravity = Gravity.TOP or Gravity.END
-      x = dp(10)
-      y = dp(110)
+      gravity = Gravity.TOP or Gravity.LEFT
+      x = bubblePosition?.first ?: (resources.displayMetrics.widthPixels - dp(86)).coerceAtLeast(0)
+      y = bubblePosition?.second ?: dp(110)
+    }
+    var downX = 0f
+    var downY = 0f
+    var originalX = 0
+    var originalY = 0
+    var dragged = false
+    val slop = ViewConfiguration.get(this).scaledTouchSlop
+    view.setOnTouchListener { touched, event ->
+      when (event.actionMasked) {
+        MotionEvent.ACTION_DOWN -> {
+          downX = event.rawX
+          downY = event.rawY
+          originalX = params.x
+          originalY = params.y
+          dragged = false
+          true
+        }
+        MotionEvent.ACTION_MOVE -> {
+          val dx = event.rawX - downX
+          val dy = event.rawY - downY
+          if (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop) dragged = true
+          if (dragged) {
+            val display = resources.displayMetrics
+            params.x = (originalX + dx.roundToInt()).coerceIn(0, (display.widthPixels - view.width).coerceAtLeast(0))
+            params.y = (originalY + dy.roundToInt()).coerceIn(0, (display.heightPixels - view.height).coerceAtLeast(0))
+            windows.updateViewLayout(view, params)
+            bubblePosition = params.x to params.y
+          }
+          true
+        }
+        MotionEvent.ACTION_UP -> {
+          if (!dragged) touched.performClick()
+          true
+        }
+        MotionEvent.ACTION_CANCEL -> true
+        else -> false
+      }
     }
     return try {
       windows.addView(view, params)

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateSummary } from '../src/domain/activity.ts';
-import { CHALLENGES } from '../src/domain/challengeCatalog.ts';
+import { CHALLENGES } from '../src/domain/challengeSelection.ts';
 import { advanceChallenges, challengeMultiplier, challengeProgress } from '../src/domain/challenges.ts';
 
 const HOUR = 3_600_000;
@@ -19,10 +19,10 @@ const lift = (offset,series=1,exerciseId='dc-barre')=>{
   };
 };
 
-test('les deux catalogues ont 52 défis uniques de ×1,50 à ×2,50 et les hebdos sont automatiques',()=>{
+test('les deux catalogues ont 100 défis de 24 h et 50 défis hebdomadaires uniques de ×1,50 à ×2,50 et les hebdos sont automatiques',()=>{
   for (const pool of Object.values(CHALLENGES)) {
-    assert.equal(pool.length,52);
-    assert.equal(new Set(pool.map(challenge=>challenge.id)).size,52);
+    assert.equal(pool.length,pool===CHALLENGES.daily?100:50);
+    assert.equal(new Set(pool.map(challenge=>challenge.id)).size,pool.length);
     assert.deepEqual([...new Set(pool.map(challenge=>challenge.multiplier))].sort((a,b)=>a-b),[1.5,1.75,2,2.25,2.5]);
   }
   assert.ok(CHALLENGES.weekly.every(challenge=>!challenge.rules.some(rule=>rule.type==='attest')));
@@ -115,4 +115,32 @@ test('les succès de défis se débloquent même sans saisie et ne comptent qu�
   assert.deepEqual(summary.unlocks.map(unlock=>unlock.id),['challenge-first','challenge-weekly-5']);
   assert.equal(summary.challengeCounts['challenges-weekly'],5);
   assert.equal(summary.domainXp,1100);
+});
+
+test('un défi incompatible est mis de côté et retrouvé intact en revenant au profil de départ',()=>{
+  const challenge=CHALLENGES.daily.find(item=>item.name==='Le plein, chef');
+  const daily={...window(challenge.id),goal:'bulk',weightKg:75};
+  const bulk={settings:{goal:'bulk',preferences:['food']},measurements:[]};
+  const loss={settings:{goal:'loss',preferences:[]},measurements:[]};
+  const before=active(daily);
+  const switched=advanceChallenges(before,[],75,start+HOUR,undefined,loss);
+  assert.notEqual(switched.active.daily.challengeId,challenge.id);
+  assert.equal(switched.parked.bulk.daily,daily);
+  const restored=advanceChallenges(switched,[],95,start+2*HOUR,undefined,bulk);
+  assert.equal(restored.active.daily,daily);
+  assert.match(challengeProgress(restored.active.daily,[],95,start+2*HOUR,bulk)[0].label,/2400 kcal/);
+  const again=advanceChallenges(restored,[],75,start+3*HOUR,undefined,loss);
+  assert.equal(again.active.daily,switched.active.daily);
+});
+
+test('un record de charge utilise uniquement une référence avec le même nombre de répétitions',()=>{
+  const challenge=CHALLENGES.daily.find(item=>item.name==='Même nombre, plus lourd');
+  const daily=window(challenge.id);
+  const before=lift(-HOUR);
+  const current=lift(HOUR);
+  current.items[0].sets[0].weightKg=105;
+  current.items[0].sets[0].reps=9;
+  assert.equal(challengeProgress(daily,[before,current],75,start+HOUR)[0].current,0);
+  current.items[0].sets[0].reps=10;
+  assert.equal(challengeProgress(daily,[before,current],75,start+HOUR)[0].current,1);
 });

@@ -1,3 +1,4 @@
+import { CHALLENGES } from '../domain/challengeSelection';
 import React from 'react';
 import { Image, View, type ImageSourcePropType } from 'react-native';
 import type { Cadence } from '../domain/challengeCatalog';
@@ -50,7 +51,12 @@ export function ChallengeArt({cadence,challengeId,size=54,dark}:{
 }){
   const colors=challengeColors(cadence,dark);
   const illustrations=motifs[cadence];
-  const motif=illustrations[challengeId]??0;
+  const rule=CHALLENGES[cadence].find(item=>item.id===challengeId)?.rules[0];
+  const defaultMotif=rule?.type==='attest'?({sleep:2,water:1,'water-breaks':1,protein:9,'lean-protein':9,calories:9}[rule.key])
+    :rule?.type==='achievement'?10:rule?.type==='attendance'||rule?.type==='template'||rule?.type==='measure'?11
+    :rule?.type==='block'||rule?.type==='total'&&rule.metric.includes('cardio')?3
+    :rule?.type==='total'&&rule.metric==='gainage'?4:rule?.type==='total'&&rule.metric==='timed'?12:0;
+  const motif=illustrations[challengeId]??defaultMotif;
   const variant=Object.keys(illustrations).filter(id=>illustrations[id]===motif).indexOf(challengeId);
   const secondary=icons[(motif+variant+1)%icons.length];
   return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{

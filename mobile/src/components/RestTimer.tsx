@@ -29,14 +29,14 @@ export function RestTimer({p,timer,inline}:{p:UiPalette;timer:ReturnType<typeof 
   const {width,height}=useWindowDimensions();
   const {deadline,busy,change}=timer;
   const [now,setNow]=useState(Date.now());
-  const [position,setPosition]=useState<Position>(()=>loadDraft<Position>('rest-timer-position')??{x:12,y:140,edge:null});
+  const [position,setPosition]=useState<Position>(()=>loadDraft<Position>('rest-timer-position')??{x:12,y:140,edge:'right'});
   const [expanded,setExpanded]=useState(false);
   const origin=useRef(position);
   const compact=!inline&&!expanded;
   const expandedWidth=Math.min(310,width-24);
   const timerWidth=compact?80:expandedWidth;
   const edge=position.edge??'right';
-  const x=compact?(edge==='left'?0:width-timerWidth):clamp(position.x,0,width-timerWidth);
+  const x=compact&&position.edge?(edge==='left'?0:width-timerWidth):clamp(position.x,0,width-timerWidth);
   const y=clamp(position.y,70,height-HEIGHT-35);
   useEffect(()=>{
     if(deadline===null||deadline<=Date.now()){setExpanded(false);return;}
@@ -49,24 +49,24 @@ export function RestTimer({p,timer,inline}:{p:UiPalette;timer:ReturnType<typeof 
     return ()=>clearInterval(id);
   },[deadline]);
   // The responder survives both clock ticks and drag renders; callbacks read current geometry.
-  const live=useRef({width,height,expandedWidth,x,y,compact});
-  live.current={width,height,expandedWidth,x,y,compact};
+  const live=useRef({width,height,timerWidth,x,y,inline});
+  live.current={width,height,timerWidth,x,y,inline};
   const gestures=useRef<ReturnType<typeof PanResponder.create>|null>(null);
   if(gestures.current===null)gestures.current=PanResponder.create({
     onStartShouldSetPanResponder:()=>false,
     // Capture movement over the whole bar, including buttons, while leaving taps to Pressable.
-    onMoveShouldSetPanResponderCapture:(_,g)=>!live.current.compact&&!inline&&(Math.abs(g.dx)>6||Math.abs(g.dy)>6),
-    onMoveShouldSetPanResponder:(_,g)=>!live.current.compact&&!inline&&(Math.abs(g.dx)>6||Math.abs(g.dy)>6),
-    onPanResponderGrant:()=>{origin.current={x:live.current.x,y:live.current.y,edge:null}},
+    onMoveShouldSetPanResponderCapture:(_,g)=>!live.current.inline&&(Math.abs(g.dx)>6||Math.abs(g.dy)>6),
+    onMoveShouldSetPanResponder:(_,g)=>!live.current.inline&&(Math.abs(g.dx)>6||Math.abs(g.dy)>6),
+    onPanResponderGrant:()=>{origin.current={x:live.current.x,y:live.current.y,edge:position.edge}},
     onPanResponderMove:(_,g)=>{
       const frame=live.current;
-      setPosition({x:clamp(origin.current.x+g.dx,0,frame.width-frame.expandedWidth),
+      setPosition({x:clamp(origin.current.x+g.dx,0,frame.width-frame.timerWidth),
         y:clamp(origin.current.y+g.dy,70,frame.height-HEIGHT-35),edge:null});
     },
     onPanResponderRelease:(_,g)=>{
       const frame=live.current;
-      const nextX=clamp(origin.current.x+g.dx,0,frame.width-frame.expandedWidth);
-      const leftDistance=nextX,rightDistance=frame.width-frame.expandedWidth-nextX;
+      const nextX=clamp(origin.current.x+g.dx,0,frame.width-frame.timerWidth);
+      const leftDistance=nextX,rightDistance=frame.width-frame.timerWidth-nextX;
       // On narrow screens both snap zones can overlap: choose the nearest edge.
       const edge=leftDistance<=22||rightDistance<=22
         ?leftDistance===rightDistance?(g.dx>0?'right':'left'):leftDistance<rightDistance?'left':'right'
@@ -83,7 +83,7 @@ export function RestTimer({p,timer,inline}:{p:UiPalette;timer:ReturnType<typeof 
   const remaining=deadline===null?0:Math.max(0,Math.ceil((deadline-Math.max(now,Date.now()))/1000));
   const fmt=`${Math.floor(remaining/60)}:${String(remaining%60).padStart(2,'0')}`;
   const expand=()=>{
-    setPosition({...position,x:edge==='right'?width-expandedWidth-12:12,y});
+    setPosition({...position,x:position.edge?(edge==='right'?width-expandedWidth-12:12):x,y});
     setExpanded(true);
   };
   return <View {...(inline?{}:gestures.current.panHandlers)} style={{

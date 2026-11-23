@@ -1,10 +1,12 @@
+import { ChallengePreferences } from './src/components/ChallengePreferences';
+import { EMPTY_CHALLENGE_CONTEXT, type ChallengeContext, type ChallengeSettings, type BodyMeasurement } from './src/domain/challengeGoals';
 import { paletteFor } from './src/domain/themes';
 import { openRestTimerOverlaySettings, syncRestTimerOverlay } from './src/services/restTimer';
 import { SkillTotalXpBar, SkillXpSwitch } from './src/components/SkillXpComparison';
 import { ChallengePanel, formatMultiplier } from './src/components/ChallengePanel';
 import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
-import Svg, { Path, Line } from 'react-native-svg';
+import Svg, { Path, Line, Polyline } from 'react-native-svg';
 import { Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
@@ -43,6 +45,18 @@ const fmt=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).f
 const dateLabel=(date:string)=>date.split('-').reverse().join('/');
 const blank:StoredProfile={name:'',weightKg:70,avatar:'◆',theme:'dark',colorMode:'dark',favorites:[]};
 const skills:Skill[]=[...MUSCLES,'cardio'];
+function MeasurementCurve({p,values,label}:{p:UiPalette;values:{at:number;value:number}[];label:string}){
+  if(!values.length)return null;
+  const ordered=values.slice().reverse();
+  const low=Math.min(...ordered.map(item=>item.value));
+  const high=Math.max(...ordered.map(item=>item.value));
+  const span=(ordered.at(-1)?.at??0)-ordered[0].at;
+  const points=ordered.map(item=>`${span?8+264*(item.at-ordered[0].at)/span:140},${high===low?28:48-40*(item.value-low)/(high-low)}`).join(' ');
+  return <View style={{marginTop:8}}>
+    <Text style={{color:p.text,fontWeight:'800'}}>{label} · {fmt(values[0].value)}</Text>
+    {values.length>1?<Svg width="100%" height={56} viewBox="0 0 280 56"><Polyline points={points} fill="none" stroke={p.accent} strokeWidth={2}/></Svg>:null}
+  </View>;
+}
 function Progress({xp,p,compact=false}:{xp:number;p:UiPalette;compact?:boolean}){
   const value=progressFromTotalXp(xp),percent=100*value.earnedInLevel/value.requiredForNext;
   return <View style={{marginTop:compact?4:8}}>
@@ -234,6 +248,8 @@ export default function App(){
   const entryScrollOffset=React.useRef(0);
   const entryScroll=React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [screen,setScreen]=useState<Screen>('home'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
+  const [challengeContext,setChallengeContext]=useState(EMPTY_CHALLENGE_CONTEXT);
+  const [fatDraft,setFatDraft]=useState('');
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
   const [nameDraft,setNameDraft]=useState(''),[weightDraft,setWeightDraft]=useState('70');
@@ -264,7 +280,10 @@ export default function App(){
       const savedEntries=listEntries();setEntries(savedEntries);
       setTemplates(listEntryTemplates());
       const savedChallenges=loadChallenges();
-      const currentChallenges=advanceChallenges(savedChallenges,savedEntries,loaded.weightKg,Date.now());
+      const storedContext=loadDraft<ChallengeContext>('challenge-context');
+      const context=storedContext??EMPTY_CHALLENGE_CONTEXT;
+      setChallengeContext(context);
+      const currentChallenges=advanceChallenges(savedChallenges,savedEntries,loaded.weightKg,Date.now(),undefined,context);
       if(currentChallenges!==savedChallenges)saveChallenges(currentChallenges);
       setChallenges(currentChallenges);
       const editTarget=loadDraft<{entryId:string;itemId:string}>('musculation-active-edit');
@@ -342,7 +361,7 @@ export default function App(){
   useEffect(()=>{
     if(!ready)return;
     const refresh=()=>{
-      const next=advanceChallenges(challenges,entries,profile.weightKg,Date.now());
+      const next=advanceChallenges(challenges,entries,profile.weightKg,Date.now(),undefined,challengeContext);
       if(next===challenges)return;
       try{saveChallenges(next);setChallenges(next);}
       catch(e){console.warn('CorXP défis',e);}
@@ -351,7 +370,7 @@ export default function App(){
     const timer=setTimeout(refresh,Math.max(0,nextExpiry-Date.now()));
     const subscription=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
     return ()=>{clearTimeout(timer);subscription.remove();};
-  },[ready,challenges,entries,profile.weightKg]);
+  },[ready,challenges,entries,profile.weightKg,challengeContext]);
   // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
   // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
   useEffect(()=>{
@@ -464,10 +483,37 @@ export default function App(){
     if(items.length)setCelebrations(old=>[...old,...items]);
     if(reminder.enabled)void scheduleMotivation(reminder,afterDomain).catch(e=>console.warn('CorXP rappel',e));
   };
+  const changeChallengeSettings=(settings:ChallengeSettings)=>{
+    const context={...challengeContext,settings};
+    saveDraft('challenge-context',context);
+    setChallengeContext(context);
+    const next=advanceChallenges(challenges,entries,profile.weightKg,Date.now(),undefined,context);
+    if(next!==challenges){saveChallenges(next);setChallenges(next);}
+  };
+  const recordMeasurement=(weightKg:number)=>{
+    const fat=fatDraft.trim()?Number(fatDraft.replace(',','.')):undefined;
+    if(fat!==undefined&&(!Number.isFinite(fat)||fat<=0||fat>=100)){Alert.alert('Pourcentage invalide');return;}
+    const item:BodyMeasurement={at:Date.now(),weightKg,fat};
+    const context={...challengeContext,measurements:[item,...challengeContext.measurements]};
+    try{
+      const updatedProfile={...profile,name:nameDraft,weightKg};
+      saveProfile(updatedProfile);
+      saveDraft('challenge-context',context);
+      setProfile(updatedProfile);
+      setChallengeContext(context);
+      setFatDraft('');
+      const next=advanceChallenges(challenges,entries,weightKg,Date.now(),undefined,context);
+      if(next!==challenges){
+        saveChallenges(next);
+        setChallenges(next);
+        musculationCelebrations(calculateSummary(entries,next.bonuses));
+      }
+    }catch(error){Alert.alert('Mesure non enregistrée',String(error));}
+  };
   const confirmChallenge=(window:ChallengeWindow)=>{
     try{
       const current=loadChallenges();
-      const next=advanceChallenges(current,entries,profile.weightKg,Date.now(),window);
+      const next=advanceChallenges(current,entries,profile.weightKg,Date.now(),window,challengeContext);
       if(next===current)return;
       const updated=calculateSummary(entries,next.bonuses);
       saveChallenges(next);
@@ -476,9 +522,10 @@ export default function App(){
     }catch(e){Alert.alert('Validation impossible',String(e));}
   };
   const saveEntry=(submitted:ActivityEntry)=>{
-    const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):submitted;
+    const templateId=editingEntry?undefined:loadDraft<string>(ENTRY_TEMPLATE_SOURCE_KEY)??undefined;
+    const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):{...submitted,templateId};
     const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
-    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now());
+    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now(),undefined,challengeContext);
     const updated=calculateSummary(next,nextChallenges.bonuses);
     const challengeUpdate=nextChallenges===challenges?undefined:nextChallenges;
     if(editingEntry)updateEntry(entry,challengeUpdate);
@@ -637,9 +684,16 @@ export default function App(){
           <Action p={p} label="Valider" accent onPress={()=>{
             const weight=Number(weightDraft.replace(',','.'));
             if(!Number.isFinite(weight)||weight<=0){Alert.alert('Poids invalide');return;}
-            updateProfile({...profile,name:nameDraft,weightKg:weight});
+            recordMeasurement(weight);
           }}/>
         </View>
+        <TextInput value={fatDraft} onChangeText={setFatDraft} keyboardType="decimal-pad"
+          accessibilityLabel="Masse grasse en pourcentage" placeholder="Masse grasse en % (facultatif)"
+          placeholderTextColor={p.muted} style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,padding:14,borderRadius:12,marginTop:7}}/>
+        <MeasurementCurve p={p} label="Poids (kg)" values={challengeContext.measurements.map(item=>({at:item.at,value:item.weightKg}))}/>
+        <MeasurementCurve p={p} label="Masse grasse (%)" values={challengeContext.measurements.flatMap(item=>item.fat===undefined?[]:[{at:item.at,value:item.fat}])}/>
+        {section('Défis Musculation')}
+        <ChallengePreferences p={p} settings={challengeContext.settings} onChange={changeChallengeSettings}/>
         {section('Avatar')}
         <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
           {([
@@ -783,7 +837,7 @@ export default function App(){
       </View>:null}
     </ModalFrame>
     {ready&&['domain','entry','exercises','achievements','dashboard'].includes(screen)?
-      <ChallengePanel p={p} dark={profile.colorMode==='dark'} state={challenges} entries={entries} weightKg={profile.weightKg} onConfirm={confirmChallenge}/>:null}
+      <ChallengePanel p={p} context={challengeContext} dark={profile.colorMode==='dark'} state={challenges} entries={entries} weightKg={profile.weightKg} onConfirm={confirmChallenge}/>:null}
     <ModalFrame visible={!!sessionInfo} onClose={closeModal} p={p}>
       {sessionInfo?<View>
         <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`}/>

@@ -7,7 +7,7 @@ export type StrengthSet = { id: string; reps: number; weightKg: number };
 export type TimedSet = { id: string; seconds: number; intensity?: 'low'|'medium'|'high' };
 export type EntryExercise = { id: string; exerciseId: string; sets: (StrengthSet|TimedSet)[] };
 export type ActivityEntry = {
-  id: string; createdAt: string; localDay: string; bodyweightKg: number; items: EntryExercise[];
+  id: string; createdAt: string; localDay: string; templateId?:string; bodyweightKg: number; items: EntryExercise[];
 };
 export type StoredProfile = { name: string; weightKg: number; avatar: string; theme: Theme; colorMode: ColorMode; favorites: string[] };
 export type Achievement = {

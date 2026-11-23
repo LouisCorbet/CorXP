@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.4.0",
+    "changes": [
+      "100 défis Musculation de 24 h et 50 défis hebdomadaires sans exercice imposé dans le nouveau catalogue.",
+      "Six profils et des préférences de tirage. Retour au défi précédent avec son échéance initiale lors d’un changement de profil.",
+      "Catalogue filtrable par durée, profil et préférence.",
+      "Mesures datées du poids et de la masse grasse, avec courbes et cibles de défi calculées au tirage.",
+      "Fermeture du panneau des défis par glissement et déplacement du chrono flottant compact dans CorXP et au-dessus des autres applis Android."
+    ]
+  },
+  {
     "version": "0.3.0",
     "changes": [
       "La vue Top compétences classe les compétences de Musculation et d’Entretien par XP cumulées décroissantes.",
