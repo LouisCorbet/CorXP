@@ -1,5 +1,5 @@
 import { ChallengePreferences } from './src/components/ChallengePreferences';
-import { EMPTY_CHALLENGE_CONTEXT, type ChallengeContext, type ChallengeSettings, type BodyMeasurement } from './src/domain/challengeGoals';
+import { GOALS, EMPTY_CHALLENGE_CONTEXT, type ChallengeContext, type ChallengeSettings, type BodyMeasurement } from './src/domain/challengeGoals';
 import { paletteFor } from './src/domain/themes';
 import { openRestTimerOverlaySettings, syncRestTimerOverlay } from './src/services/restTimer';
 import { SkillTotalXpBar, SkillXpSwitch } from './src/components/SkillXpComparison';
@@ -90,11 +90,19 @@ function LinkCard({name,sub,p,onPress,mark}:{name:string;sub:string;p:UiPalette;
     <Text style={{color:p.accent,fontSize:21}}>›</Text>
   </Pressable>;
 }
+const PROFILE_SECTIONS={
+  identity:'Mon profil',avatar:'Avatar',theme:'Thème et apparence',preferences:'Défis et préférences',
+  notifications:'Notifications',measurement:'Ajouter une pesée',
+} as const;
+const PROFILE_THEMES=[
+  ['dark','Violet'],['earth','Terre'],['ocean','Océan'],['forest','Forêt'],['ember','Braises'],['neon','Néon'],
+] as const;
+
 function ModalFrame({children,visible,onClose,p}:{children:React.ReactNode;visible:boolean;onClose:()=>void;p:UiPalette}){
   return <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
     <View style={{flex:1,backgroundColor:'#000A',justifyContent:'center',padding:16}}>
       <View style={{backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:22,maxHeight:'88%',padding:18}}>
-        <ScrollView>{children}</ScrollView>
+        <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
         <Action p={p} label="Fermer" onPress={onClose}/>
       </View>
     </View>
@@ -249,6 +257,7 @@ export default function App(){
   const entryScroll=React.useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [screen,setScreen]=useState<Screen>('home'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
   const [challengeContext,setChallengeContext]=useState(EMPTY_CHALLENGE_CONTEXT);
+  const [profileSection,setProfileSection]=useState<keyof typeof PROFILE_SECTIONS|null>(null);
   const [fatDraft,setFatDraft]=useState('');
   const [ready,setReady]=useState(false),[error,setError]=useState<string|null>(null),[info,setInfo]=useState(false);
   const [exerciseInfo,setExerciseInfo]=useState<Exercise|null>(null),[sessionInfo,setSessionInfo]=useState<DaySession|null>(null);
@@ -496,12 +505,13 @@ export default function App(){
     const item:BodyMeasurement={at:Date.now(),weightKg,fat};
     const context={...challengeContext,measurements:[item,...challengeContext.measurements]};
     try{
-      const updatedProfile={...profile,name:nameDraft,weightKg};
+      const updatedProfile={...profile,weightKg};
       saveProfile(updatedProfile);
       saveDraft('challenge-context',context);
       setProfile(updatedProfile);
       setChallengeContext(context);
       setFatDraft('');
+      setProfileSection(null);
       const next=advanceChallenges(challenges,entries,weightKg,Date.now(),undefined,context);
       if(next!==challenges){
         saveChallenges(next);
@@ -609,8 +619,13 @@ export default function App(){
     ]);
   };
   const closeModal=()=>{setInfo(false);setExerciseInfo(null);setSessionInfo(null)};
-  const section=(text:string)=><Text style={{color:p.text,fontSize:20,fontWeight:'900',marginTop:14,marginBottom:10}}>{text}</Text>;
   if(error)return <SafeAreaView style={{flex:1,backgroundColor:p.bg,padding:28}}><Text style={{color:p.text,fontSize:22}}>Erreur de démarrage CorXP</Text><Text style={{color:p.muted}}>{error}</Text></SafeAreaView>;
+  const latestFat=challengeContext.measurements.find(item=>item.fat!==undefined)?.fat;
+  const profileRows=[
+    ['identity',profile.name||'Sans nom'],['avatar',''],
+    ['theme',PROFILE_THEMES.find(([id])=>id===profile.theme)?.[1]??''],
+    ['preferences',GOALS[challengeContext.settings.goal]],['notifications',''],
+  ] as const;
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
     <StatusBar hidden />
     <NavigationBar hidden />
@@ -673,71 +688,23 @@ export default function App(){
         )}
       </View>:null}
       {screen==='profile'?<View>
-        <Text style={{color:p.muted,marginBottom:8}}>Personnalise ton personnage, tes couleurs et tes rappels.</Text>
-        {section('Nom')}
-        <TextInput value={nameDraft} onChangeText={setNameDraft} placeholder="Votre nom" placeholderTextColor={p.muted}
-          style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,padding:14,borderRadius:12}}/>
-        {section('Poids corporel (kg)')}
-        <View style={{flexDirection:'row',alignItems:'center',gap:7}}>
-          <TextInput value={weightDraft} onChangeText={setWeightDraft} keyboardType="decimal-pad" placeholder="70"
-            placeholderTextColor={p.muted} style={{flex:1,color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,padding:14,borderRadius:12}}/>
-          <Action p={p} label="Valider" accent onPress={()=>{
-            const weight=Number(weightDraft.replace(',','.'));
-            if(!Number.isFinite(weight)||weight<=0){Alert.alert('Poids invalide');return;}
-            recordMeasurement(weight);
-          }}/>
-        </View>
-        <TextInput value={fatDraft} onChangeText={setFatDraft} keyboardType="decimal-pad"
-          accessibilityLabel="Masse grasse en pourcentage" placeholder="Masse grasse en % (facultatif)"
-          placeholderTextColor={p.muted} style={{color:p.text,backgroundColor:p.card,borderWidth:1,borderColor:p.line,padding:14,borderRadius:12,marginTop:7}}/>
-        <MeasurementCurve p={p} label="Poids (kg)" values={challengeContext.measurements.map(item=>({at:item.at,value:item.weightKg}))}/>
-        <MeasurementCurve p={p} label="Masse grasse (%)" values={challengeContext.measurements.flatMap(item=>item.fat===undefined?[]:[{at:item.at,value:item.fat}])}/>
-        {section('Défis Musculation')}
-        <ChallengePreferences p={p} settings={challengeContext.settings} onChange={changeChallengeSettings}/>
-        {section('Avatar')}
-        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
-          {([
-            ['shark','Requin'],['sheep','Petit mouton'],['fox','Renard'],
-            ['cat','Chat'],['panda','Panda'],['otter','Loutre'],['owl','Hibou'],['rabbit','Lapin'],['penguin','Manchot']
-          ] as const).map(([id,label])=><Pressable key={id} onPress={()=>updateProfile({...profile,avatar:id})}
-            style={({pressed})=>({width:'31%',alignItems:'center',padding:9,borderRadius:14,borderWidth:2,borderColor:profile.avatar===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card})}>
-            <AvatarArt id={id} size={70}/><Text style={{color:p.text,fontSize:12,fontWeight:'700'}}>{label}</Text>
-          </Pressable>)}
-        </View>
-        {section('Apparence')}
         <Card p={p}>
-          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-            <Text style={{color:p.text,fontWeight:'800'}}>Mode {profile.colorMode==='dark'?'sombre':'clair'}</Text>
-            <Switch accessibilityLabel="Mode sombre" value={profile.colorMode==='dark'}
-              onValueChange={enabled=>updateProfile({...profile,colorMode:enabled?'dark':'light'})}
-              trackColor={{false:p.line,true:p.accent}} thumbColor={p.card}/>
-          </View>
+          <Text style={{color:p.text,fontWeight:'900',fontSize:17}}>Suivi corporel</Text>
+          <Text style={{color:p.text,marginTop:8}}>Poids · {fmt(profile.weightKg)} kg</Text>
+          <Text style={{color:p.text,marginTop:4}}>Masse grasse · {latestFat===undefined?'Non renseignée':fmt(latestFat)+' %'}</Text>
+          <Action p={p} accent label="Ajouter une pesée" onPress={()=>{
+            setWeightDraft(String(profile.weightKg));setFatDraft('');setProfileSection('measurement');
+          }}/>
         </Card>
-        {section('Couleurs du thème')}
-        <View style={{flexDirection:'row',flexWrap:'wrap'}}>
-          {([
-            ['dark','Violet'],['earth','Terre'],['ocean','Océan'],['forest','Forêt'],
-            ['ember','Braises'],['neon','Néon']
-          ] as const).map(([id,label])=><View key={id} style={{width:'50%'}}>
-            <Pressable onPress={()=>updateProfile({...profile,theme:id})}
-              style={({pressed})=>({margin:4,padding:6,borderRadius:14,borderWidth:2,borderColor:profile.theme===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card,alignItems:'center'})}>
-              <ThemeArt theme={id} mode={profile.colorMode} size={105}/>
-              <Text style={{color:p.text,marginTop:5,fontWeight:'800'}}>{label}</Text>
-            </Pressable>
-          </View>)}
-        </View>
-        {section('Application')}
-        <Text style={{color:p.muted,marginBottom:7}}>Version {Constants.expoConfig?.version??'développement'}</Text>
-        <Action p={p} label="Voir le changelog" onPress={()=>go('changelog')}/>
-        {section('Notifications')}
-        <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}
-          description="Une notification locale qui rappelle ton niveau et te motive à progresser, les jours choisis."/>
-        <ReminderSettingsPanel p={p} title="Défis 24 h" settings={challengeReminders.daily}
-          onSave={next=>updateChallengeReminder('daily',next)}/>
-        <ReminderSettingsPanel p={p} title="Défis hebdomadaires" singleDay settings={challengeReminders.weekly}
-          onSave={next=>updateChallengeReminder('weekly',next)}/>
-        <Action p={p} label="Autorisation du chrono flottant" onPress={()=>void openRestTimerOverlaySettings()
-          .catch(error=>Alert.alert('Chrono flottant',String(error)))}/>
+        {profileRows.map(([key,value])=><Pressable key={key} accessibilityRole="button"
+          onPress={()=>{if(key==='identity')setNameDraft(profile.name);setProfileSection(key);}}>
+          <Card p={p}><View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+            <Text style={{color:p.text,fontWeight:'800',flex:1}}>{PROFILE_SECTIONS[key]}</Text>
+            {key==='avatar'?<AvatarArt id={profile.avatar} size={32}/>:<Text style={{color:p.muted,flexShrink:1}}>{value}</Text>}
+            <Text style={{color:p.accent,fontWeight:'900'}}>›</Text>
+          </View></Card>
+        </Pressable>)}
+        <Action p={p} label={`Nouveautés · ${Constants.expoConfig?.version??'développement'}`} onPress={()=>go('changelog')}/>
       </View>:null}
       {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} onHistory={()=>go('entretien-history')} onAchievements={()=>go('entretien-achievements')} onCatalog={()=>go('entretien-catalog')}/>:null}
       {screen==='entretien-history'?<EntretienHistory p={p} entries={entretienEntries} onEntry={openEntretienEntry} onDelete={removeEntretien}/>:null}
@@ -811,6 +778,73 @@ export default function App(){
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
+    <ModalFrame p={p} visible={screen==='profile'&&profileSection!==null} onClose={()=>setProfileSection(null)}>
+      {profileSection?<Text style={{color:p.text,fontSize:20,fontWeight:'900',marginBottom:12}}>
+        {PROFILE_SECTIONS[profileSection]}
+      </Text>:null}
+      {profileSection==='identity'?<>
+        <TextInput accessibilityLabel="Nom" value={nameDraft} onChangeText={setNameDraft} placeholder="Votre nom"
+          placeholderTextColor={p.muted} style={{color:p.text,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12}}/>
+        <Action p={p} accent label="Enregistrer le nom" onPress={()=>{updateProfile({...profile,name:nameDraft.trim()});setProfileSection(null);}}/>
+      </>:null}
+      {profileSection==='measurement'?<>
+        <Text style={{color:p.text}}>Poids (kg)</Text>
+        <TextInput accessibilityLabel="Poids en kilogrammes" value={weightDraft} onChangeText={setWeightDraft}
+          keyboardType="decimal-pad" selectTextOnFocus style={{color:p.text,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12,marginVertical:6}}/>
+        <Text style={{color:p.text}}>Masse grasse (%) · facultatif</Text>
+        <TextInput accessibilityLabel="Masse grasse en pourcentage" value={fatDraft} onChangeText={setFatDraft}
+          keyboardType="decimal-pad" style={{color:p.text,borderColor:p.line,borderWidth:1,borderRadius:12,padding:12,marginVertical:6}}/>
+        <Action p={p} accent label="Enregistrer la pesée" onPress={()=>{
+          const weight=Number(weightDraft.replace(',','.'));
+          if(!Number.isFinite(weight)||weight<=0){Alert.alert('Poids invalide');return;}
+          recordMeasurement(weight);
+        }}/>
+
+        <MeasurementCurve p={p} label="Poids (kg)" values={challengeContext.measurements.map(item=>({at:item.at,value:item.weightKg}))}/>
+        <MeasurementCurve p={p} label="Masse grasse (%)" values={challengeContext.measurements.flatMap(item=>item.fat===undefined?[]:[{at:item.at,value:item.fat}])}/>
+      </>:null}
+      {profileSection==='preferences'?<ChallengePreferences p={p} settings={challengeContext.settings} onChange={changeChallengeSettings}/>:null}
+      {profileSection==='avatar'?<>
+        <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>
+          {([
+            ['shark','Requin'],['sheep','Petit mouton'],['fox','Renard'],
+            ['cat','Chat'],['panda','Panda'],['otter','Loutre'],['owl','Hibou'],['rabbit','Lapin'],['penguin','Manchot']
+          ] as const).map(([id,label])=><Pressable key={id} onPress={()=>updateProfile({...profile,avatar:id})}
+            style={({pressed})=>({width:'31%',alignItems:'center',padding:9,borderRadius:14,borderWidth:2,borderColor:profile.avatar===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card})}>
+            <AvatarArt id={id} size={70}/><Text style={{color:p.text,fontSize:12,fontWeight:'700'}}>{label}</Text>
+          </Pressable>)}
+        </View>
+      </>:null}
+      {profileSection==='theme'?<>
+        <Card p={p}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+            <Text style={{color:p.text,fontWeight:'800'}}>Mode {profile.colorMode==='dark'?'sombre':'clair'}</Text>
+            <Switch accessibilityLabel="Mode sombre" value={profile.colorMode==='dark'}
+              onValueChange={enabled=>updateProfile({...profile,colorMode:enabled?'dark':'light'})}
+              trackColor={{false:p.line,true:p.accent}} thumbColor={p.card}/>
+          </View>
+        </Card>
+        <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+          {PROFILE_THEMES.map(([id,label])=><View key={id} style={{width:'50%'}}>
+            <Pressable onPress={()=>updateProfile({...profile,theme:id})}
+              style={({pressed})=>({margin:4,padding:6,borderRadius:14,borderWidth:2,borderColor:profile.theme===id?p.accent:p.line,backgroundColor:pressed?p.raised:p.card,alignItems:'center'})}>
+              <ThemeArt theme={id} mode={profile.colorMode} size={105}/>
+              <Text style={{color:p.text,marginTop:5,fontWeight:'800'}}>{label}</Text>
+            </Pressable>
+          </View>)}
+        </View>
+      </>:null}
+      {profileSection==='notifications'?<>
+        <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}
+          description="Une notification locale qui rappelle ton niveau et te motive à progresser, les jours choisis."/>
+        <ReminderSettingsPanel p={p} title="Défis 24 h" settings={challengeReminders.daily}
+          onSave={next=>updateChallengeReminder('daily',next)}/>
+        <ReminderSettingsPanel p={p} title="Défis hebdomadaires" singleDay settings={challengeReminders.weekly}
+          onSave={next=>updateChallengeReminder('weekly',next)}/>
+        <Action p={p} label="Autorisation du chrono flottant" onPress={()=>void openRestTimerOverlaySettings()
+          .catch(error=>Alert.alert('Chrono flottant',String(error)))}/>
+      </>:null}
+    </ModalFrame>
     {ready&&(screen!=='entry'||timerOffscreen)?<RestTimer p={p} timer={timer} inline={false}/>:null}
     {screen==='entretien'?<Pressable onPress={()=>openEntretienEntry()} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>

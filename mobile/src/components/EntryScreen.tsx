@@ -11,7 +11,8 @@ import { loadDraft, saveDraft } from '../data/draftStore';
 type NumericEdit={title:string;value:string;onApply:(value:number)=>void;integer?:boolean};
 function NumericPad({edit,onClose,p}:{edit:NumericEdit|null;onClose:()=>void;p:UiPalette}){
   const [value,setValue]=useState('');
-  useEffect(()=>{if(edit)setValue(edit.value)},[edit]);
+  const [replace,setReplace]=useState(true);
+  useEffect(()=>{if(edit){setValue(edit.value);setReplace(true);}},[edit]);
   if(!edit)return null;
   const apply=()=>{
     const n=Number(value.replace(',','.'));
@@ -25,6 +26,12 @@ function NumericPad({edit,onClose,p}:{edit:NumericEdit|null;onClose:()=>void;p:U
         <Text style={{color:p.accent,fontSize:34,textAlign:'center',fontWeight:'900'}}>{value||'0'}</Text>
         <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center'}}>
           {['1','2','3','4','5','6','7','8','9',',','0','⌫'].map(key=><Pressable key={key} accessibilityRole="button" onPress={()=>{
+            if(key===','&&edit.integer)return;
+            if(replace){
+              setReplace(false);
+              setValue(key==='⌫'?'':key===','?'0,':key);
+              return;
+            }
             if(key==='⌫')setValue(v=>v.slice(0,-1));
             else if(key===','){if(!edit.integer&&!value.includes(',')&&!value.includes('.'))setValue(v=>(v||'0')+',')}
             else setValue(v=>v.length>=9?v:v+key);
