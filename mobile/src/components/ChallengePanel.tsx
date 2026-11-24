@@ -1,5 +1,7 @@
+import { ChallengeLibrary } from './ChallengeLibrary';
+import type { ChallengeContext } from '../domain/challengeGoals';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import type { ActivityEntry } from '../domain/activity';
 import { CADENCES, challengeMultiplier, challengeProgress, getChallenge, type ChallengeState, type ChallengeWindow } from '../domain/challenges';
 import { ChallengeArt, challengeColors } from './ChallengeArt';
@@ -21,12 +23,17 @@ function remaining(endsAt: number, now: number): string {
   return [days?`${days} j`:'',hours%24?`${hours%24} h`:'',`${minutes%60} min`].filter(Boolean).join(' ');
 }
 
-export function ChallengePanel({p,state,entries,weightKg,dark,onConfirm}: {
-  p: UiPalette; state: ChallengeState; entries: readonly ActivityEntry[]; weightKg: number; dark:boolean;
+export function ChallengePanel({p,state,entries,weightKg,dark,context,onConfirm}: {
+  p: UiPalette; state: ChallengeState; entries: readonly ActivityEntry[]; weightKg: number; dark:boolean;context:ChallengeContext;
   onConfirm: (window: ChallengeWindow)=>void;
 }) {
   const [open,setOpen] = useState(false);
-  const [showHistory,setShowHistory] = useState(false);
+  const [tab,setTab]=useState<'active'|'history'|'catalog'>('active');
+  const showHistory=tab==='history';
+  const swipe=React.useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture:(_,gesture)=>gesture.dx>14&&gesture.dx>1.5*Math.abs(gesture.dy),
+    onPanResponderRelease:(_,gesture)=>{if(gesture.dx>60)setOpen(false);},
+  })).current;
   const [now,setNow] = useState(Date.now);
   const close = ()=>setOpen(false);
   useEffect(()=>{
@@ -40,7 +47,7 @@ export function ChallengePanel({p,state,entries,weightKg,dark,onConfirm}: {
   const multiplier = challengeMultiplier(now,bonuses);
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Ouvrir les défis de musculation"
-      onPress={()=>{setNow(Date.now());setShowHistory(false);setOpen(true);}} style={{
+      onPress={()=>{setNow(Date.now());setTab('active');setOpen(true);}} style={{
         position:'absolute',right:0,top:'36%',paddingHorizontal:6,paddingVertical:10,borderTopLeftRadius:11,
         borderBottomLeftRadius:11,backgroundColor:p.raised,borderWidth:1,borderColor:p.line,alignItems:'center',
       }}>
@@ -52,16 +59,21 @@ export function ChallengePanel({p,state,entries,weightKg,dark,onConfirm}: {
     <Modal transparent visible={open} animationType="fade" onRequestClose={close}>
       <View style={{flex:1,flexDirection:'row',justifyContent:'flex-end',backgroundColor:'#0008'}}>
         <Pressable accessibilityLabel="Fermer le panneau" onPress={close} style={{flex:1}}/>
-        <View accessibilityViewIsModal style={{width:'88%',maxWidth:440,backgroundColor:p.bg,padding:16}}>
+        <View {...swipe.panHandlers} accessibilityViewIsModal style={{width:'88%',maxWidth:440,backgroundColor:p.bg,padding:16}}>
           <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
             <Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Défis Musculation</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Fermer les défis" hitSlop={10} onPress={close}>
               <Text style={{color:p.text,fontSize:24}}>×</Text>
             </Pressable>
           </View>
-          <Action p={p} label={showHistory?'Voir les défis en cours':'Historique des défis'} onPress={()=>setShowHistory(value=>!value)}/>
-          <ScrollView key={showHistory?'history':'current'} contentContainerStyle={{paddingTop:8}}>
-            {showHistory ? (state.bonuses.length===0?<Text style={{color:p.muted}}>Aucun défi réussi pour le moment.</Text>:
+          <View style={{flexDirection:'row',flexWrap:'wrap'}}>
+            <Action p={p} small accent={tab==='active'} label="En cours" onPress={()=>setTab('active')}/>
+            <Action p={p} small accent={tab==='history'} label="Historique" onPress={()=>setTab('history')}/>
+            <Action p={p} small accent={tab==='catalog'} label="Catalogue" onPress={()=>setTab('catalog')}/>
+          </View>
+          <ScrollView key={tab} contentContainerStyle={{paddingTop:8}}>
+            {tab==='catalog'?<ChallengeLibrary p={p} context={context} weightKg={weightKg}/> :
+             showHistory ? (state.bonuses.length===0?<Text style={{color:p.muted}}>Aucun défi réussi pour le moment.</Text>:
               [...state.bonuses].sort((a,b)=>(b.completedAt??b.startsAt)-(a.completedAt??a.startsAt)).map(bonus=><View
                 key={`${bonus.cadence}-${bonus.startsAt}`} style={{
                   backgroundColor:p.card,borderLeftWidth:4,borderColor:colors[bonus.cadence].line,borderRadius:8,padding:10,marginBottom:8,
@@ -80,7 +92,7 @@ export function ChallengePanel({p,state,entries,weightKg,dark,onConfirm}: {
               const window = state.active[cadence];
               const challenge = window && getChallenge(window);
               if (!window || !challenge) return null;
-              const checks = challengeProgress(window,entries,weightKg,now);
+              const checks = challengeProgress(window,entries,weightKg,now,context);
               const manual = checks.some(check=>check.attestation);
               const canConfirm = now>=window.startsAt&&now<window.endsAt
                 && checks.every(check=>check.attestation||check.current>=check.target);

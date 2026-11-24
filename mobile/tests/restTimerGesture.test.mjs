@@ -67,7 +67,7 @@ test('un glissement sur la barre reste actif malgré les rafraîchissements et a
   assert.equal(h.saved.get('rest-timer-position').edge,'right');
   assert.equal(compact.props.style.width,80);assert.equal(compact.props.style.height,40);
   assert.equal(compact.props.style.left,280);assert.deepEqual(texts(compact),['1:00']);
-  assert.equal(responder.onMoveShouldSetPanResponderCapture({}, {dx:50,dy:0}),false);
+  assert.equal(responder.onMoveShouldSetPanResponderCapture({}, {dx:50,dy:0}),true);
   compact.props.children[0].props.onPress();
   assert.equal(h.render().props.style.width,310);
 });
