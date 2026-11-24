@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.5.0",
+    "changes": [
+      "Illustrations des 150 défis dans le catalogue, les défis actifs et l’historique.",
+      "Cartes de défis cliquables, description détaillée et compte à rebours. L’historique affiche le bonus d’XP de chaque défi.",
+      "Le pavé numérique remplace l’ancienne valeur à la première touche.",
+      "Réglages du profil accessibles par modales et switch pour les contraintes du programme.",
+      "Poids et masse grasse en lecture seule dans le profil, avec une modale pour enregistrer une pesée datée."
+    ]
+  },
+  {
     "version": "0.4.0",
     "changes": [
       "100 défis Musculation de 24 h et 50 défis hebdomadaires sans exercice imposé dans le nouveau catalogue.",

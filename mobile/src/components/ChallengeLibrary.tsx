@@ -1,3 +1,4 @@
+import { ChallengeArt } from './ChallengeArt';
 import React, {useState} from 'react';
 import { Text, View } from 'react-native';
 import { CHALLENGES } from '../domain/challengeSelection';
@@ -6,8 +7,8 @@ import type { Cadence } from '../domain/challengeCatalog';
 import { describeChallengeRule } from '../domain/challenges';
 import { Action, type UiPalette } from './ExercisePicker';
 
-export function ChallengeLibrary({p,context,weightKg}:{
-  p:UiPalette;context:ChallengeContext;weightKg:number;
+export function ChallengeLibrary({p,context,weightKg,dark}:{
+  p:UiPalette;context:ChallengeContext;weightKg:number;dark:boolean;
 }){
   const [cadence,setCadence]=useState<Cadence>('daily');
   const [goal,setGoal]=useState<Goal|null>(null);
@@ -39,7 +40,10 @@ export function ChallengeLibrary({p,context,weightKg}:{
     {results.slice(0,page*20).map(challenge=><View key={challenge.id} style={{
       backgroundColor:p.card,borderColor:p.line,borderWidth:1,borderRadius:12,padding:10,marginBottom:8,
     }}>
-      <Text style={{color:p.text,fontWeight:'900'}}>{challenge.name} · ×{challenge.multiplier.toLocaleString('fr-FR')}</Text>
+      <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+      <ChallengeArt cadence={cadence} challengeId={challenge.id} size={40} dark={dark}/>
+      <Text style={{flex:1,color:p.text,fontWeight:'900'}}>{challenge.name} · ×{challenge.multiplier.toLocaleString('fr-FR')}</Text>
+      </View>
       {challenge.rules.map((rule,index)=><Text key={index} style={{color:p.text,marginTop:4}}>
         {describeChallengeRule(rule,weightKg,fat===undefined?undefined:weightKg*(1-fat/100))}
       </Text>)}

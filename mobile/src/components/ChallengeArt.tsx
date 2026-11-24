@@ -57,16 +57,21 @@ export function ChallengeArt({cadence,challengeId,size=54,dark}:{
     :rule?.type==='block'||rule?.type==='total'&&rule.metric.includes('cardio')?3
     :rule?.type==='total'&&rule.metric==='gainage'?4:rule?.type==='total'&&rule.metric==='timed'?12:0;
   const motif=illustrations[challengeId]??defaultMotif;
+  const catalogIndex=CHALLENGES[cadence].findIndex(item=>item.id===challengeId);
   const variant=Object.keys(illustrations).filter(id=>illustrations[id]===motif).indexOf(challengeId);
-  const secondary=icons[(motif+variant+1)%icons.length];
+  const secondary=icons[(motif+(catalogIndex>=0?catalogIndex:variant)+1)%icons.length];
+  const badge=icons[(motif+Math.floor(catalogIndex/icons.length)+8)%icons.length];
   return <View accessible={false} importantForAccessibility="no-hide-descendants" style={{
     width:size,height:size,borderRadius:size*0.26,backgroundColor:colors.fill,borderWidth:1,borderColor:colors.line,
     alignItems:'center',justifyContent:'center',
   }}>
     <Image source={icons[motif]} resizeMode="contain" fadeDuration={0}
       style={{width:size*0.82,height:size*0.82}}/>
-    {variant>0?<Image source={secondary} resizeMode="contain" fadeDuration={0}
+    {catalogIndex>=0||variant>0?<Image source={secondary} resizeMode="contain" fadeDuration={0}
       style={{position:'absolute',right:1,bottom:1,width:size*0.32,height:size*0.32,borderRadius:size*0.12,
+        backgroundColor:colors.fill,borderWidth:1,borderColor:colors.line}}/>:null}
+    {catalogIndex>=0?<Image source={badge} resizeMode="contain" fadeDuration={0}
+      style={{position:'absolute',left:1,top:1,width:size*0.26,height:size*0.26,borderRadius:size*0.1,
         backgroundColor:colors.fill,borderWidth:1,borderColor:colors.line}}/>:null}
   </View>;
 }
