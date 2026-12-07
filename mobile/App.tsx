@@ -1,3 +1,4 @@
+import { UpdateSettings, useAppUpdates } from './src/components/UpdateSettings';
 import { ChallengePreferences } from './src/components/ChallengePreferences';
 import { GOALS, EMPTY_CHALLENGE_CONTEXT, type ChallengeContext, type ChallengeSettings, type BodyMeasurement } from './src/domain/challengeGoals';
 import { paletteFor } from './src/domain/themes';
@@ -92,7 +93,7 @@ function LinkCard({name,sub,p,onPress,mark}:{name:string;sub:string;p:UiPalette;
 }
 const PROFILE_SECTIONS={
   identity:'Mon profil',avatar:'Avatar',theme:'Thème et apparence',preferences:'Défis et préférences',
-  notifications:'Notifications',measurement:'Ajouter une pesée',
+  notifications:'Notifications',updates:'Mises à jour',measurement:'Ajouter une pesée',
 } as const;
 const PROFILE_THEMES=[
   ['dark','Violet'],['earth','Terre'],['ocean','Océan'],['forest','Forêt'],['ember','Braises'],['neon','Néon'],
@@ -274,6 +275,7 @@ export default function App(){
   const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
   const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   const p=paletteFor(profile.theme,profile.colorMode);
+  const updates=useAppUpdates(ready);
   const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses]);
   const progress=progressFromTotalXp(summary.domainXp);
   const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
@@ -624,7 +626,7 @@ export default function App(){
   const profileRows=[
     ['identity',profile.name||'Sans nom'],['avatar',''],
     ['theme',PROFILE_THEMES.find(([id])=>id===profile.theme)?.[1]??''],
-    ['preferences',GOALS[challengeContext.settings.goal]],['notifications',''],
+    ['preferences',GOALS[challengeContext.settings.goal]],['notifications',''],['updates',Constants.expoConfig?.version??''],
   ] as const;
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
     <StatusBar hidden />
@@ -834,6 +836,7 @@ export default function App(){
           </View>)}
         </View>
       </>:null}
+      {profileSection==='updates'?<UpdateSettings p={p} updates={updates}/>:null}
       {profileSection==='notifications'?<>
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}
           description="Une notification locale qui rappelle ton niveau et te motive à progresser, les jours choisis."/>

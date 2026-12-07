@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.0",
+    "changes": [
+      "Recherche automatique et manuelle des mises à jour GitHub depuis le profil.",
+      "Source des mises à jour configurable, téléchargement avec progression et installation Android après vérification de la signature."
+    ]
+  },
+  {
     "version": "0.5.0",
     "changes": [
       "Illustrations des 150 défis dans le catalogue, les défis actifs et l’historique.",
