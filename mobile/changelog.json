@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.6.2",
+    "changes": [
+      "Correction de la compilation Kotlin du module de mise à jour Android ; vérification de signature APK conservée."
+    ]
+  },
+  {
     "version": "0.6.1",
     "changes": [
       "Correction des erreurs TypeScript dans le traitement séquentiel des défis, qui empêchaient la compilation Android."
