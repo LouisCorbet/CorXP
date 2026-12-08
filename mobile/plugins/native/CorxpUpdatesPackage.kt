@@ -88,7 +88,9 @@ class CorxpUpdates(context: ReactApplicationContext): ReactContextBaseJavaModule
         val incoming = pm.getPackageArchiveInfo(apk.absolutePath,flags) ?: error("APK invalide")
         val installed = pm.getPackageInfo(context.packageName,flags)
         require(incoming.packageName == context.packageName && code(incoming) > code(installed)) { "APK incompatible ou version Android non supérieure" }
-        require(!incoming.signatures.isNullOrEmpty() && incoming.signatures.toSet() == installed.signatures?.toSet()) { "Signature APK différente de CorXP" }
+        val incomingSignatures = incoming.signatures?.toSet().orEmpty()
+        val installedSignatures = installed.signatures?.toSet().orEmpty()
+        require(incomingSignatures.isNotEmpty() && incomingSignatures == installedSignatures) { "Signature APK différente de CorXP" }
         activity.runOnUiThread {
           try {
             val uri = FileProvider.getUriForFile(context,context.packageName+".updates",apk)
