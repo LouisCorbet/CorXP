@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.5.1",
+    "changes": [
+      "Les défis quotidiens expirent à minuit local et les défis hebdomadaires au minuit du septième jour, sans prolongation à l’heure de création.",
+      "Les multiplicateurs obtenus restent rétroactifs depuis le début du défi et s’arrêtent à son échéance."
+    ]
+  },
+  {
     "version": "0.5.0",
     "changes": [
       "Illustrations des 150 défis dans le catalogue, les défis actifs et l’historique.",

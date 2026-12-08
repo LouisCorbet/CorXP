@@ -6,7 +6,32 @@ import { EXERCISES, getExercise } from './exercises';
 
 const DAY = 86_400_000;
 export const CADENCES = ['daily', 'weekly'] as const;
-const duration = {daily:DAY,weekly:7*DAY};
+// Calendar days, in the device's local timezone. On a 25-hour DST day,
+// the previous midnight is used if necessary to respect the elapsed-time cap.
+// A single long calendar day is the unavoidable exception to both constraints.
+export function challengeEnd(cadence:Cadence,start:number):number {
+  const days=cadence==='daily'?1:7;
+  const end=new Date(start);
+  end.setHours(0,0,0,0);
+  end.setDate(end.getDate()+days);
+  if(cadence==='weekly'&&end.getTime()-start>7*DAY)end.setDate(end.getDate()-1);
+  return end.getTime();
+}
+function alignWindow<T extends ChallengeWindow>(window:T):T {
+  const endsAt=Math.min(window.endsAt,challengeEnd(window.cadence,window.startsAt));
+  return endsAt===window.endsAt?window:{...window,endsAt};
+}
+function renewedStart(cadence:Cadence,expiredAt:number,now:number):number {
+  // Advance by calendar days rather than milliseconds (DST-safe).
+  const start=new Date(expiredAt);
+  const days=cadence==='daily'?1:7;
+  const today=new Date(now);today.setHours(0,0,0,0);
+  const calendarIndex=(d:Date)=>Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY;
+  const skipped=Math.max(0,Math.floor((calendarIndex(today)-calendarIndex(start))/days));
+  start.setDate(start.getDate()+skipped*days);
+  while(challengeEnd(cadence,start.getTime())<=now)start.setTime(challengeEnd(cadence,start.getTime()));
+  return start.getTime();
+}
 
 export type ChallengeWindow = {
   challengeId: string;
@@ -71,7 +96,7 @@ function groupBy(rows: Row[], key: 'day' | 'exerciseId'): Map<string,Row[]> {
 
 function attestationLabel(key: Attestation, weightKg: number, leanKg?:number): string {
   switch (key) {
-    case 'calories': return `J’ai atteint le seuil du défi de ${Math.round(weightKg*32)} kcal durant les 24 h`;
+    case 'calories': return `J’ai atteint le seuil du défi de ${Math.round(weightKg*32)} kcal durant le défi`;
     case 'lean-protein': return leanKg===undefined?'Atteindre la cible calculée à partir de la masse maigre':`J’ai consommé au moins ${Math.round(leanKg*2)} g de protéines durant le défi`;
     case 'water-breaks': return 'J’ai bu de l’eau à trois moments différents durant le défi';
     case 'water': return 'J’ai bu 2 L d’eau durant le défi';
@@ -228,7 +253,7 @@ function draw(cadence:Cadence,start:number,rows:Row[],weightKg:number,context:Ch
     (context.settings.goal==='loss'&&challenge.rules.some(rule=>rule.type==='total'&&rule.metric==='low-cardio')));
   const pool=preferred.length&&Math.random()<0.6?preferred:choices;
   const choice=pool[Math.floor(Math.random()*pool.length)];
-  return {challengeId:choice.id,cadence,startsAt:start,endsAt:start+duration[cadence],confirmed:[],
+  return {challengeId:choice.id,cadence,startsAt:start,endsAt:challengeEnd(cadence,start),confirmed:[],
     goal:context.settings.goal,weightKg,leanKg:fat===undefined?undefined:weightKg*(1-fat/100)};
 }
 
@@ -236,11 +261,15 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
   confirmation?: ChallengeWindow, context:ChallengeContext=EMPTY_CHALLENGE_CONTEXT): ChallengeState {
   const rows = rowsFrom(entries);
   let next = state;
+  // Do not rewrite expired rewards or previously earned historical XP.
+  const bonuses=state.bonuses.map(bonus=>bonus.endsAt>now&&challengeEnd(bonus.cadence,bonus.startsAt)>now?alignWindow(bonus):bonus);
+  if(bonuses.some((bonus,i)=>bonus!==state.bonuses[i]))next={...next,bonuses};
   for (const cadence of CADENCES) {
     const previous = state.active[cadence];
-    let window = previous;
+    let window = previous?alignWindow(previous):undefined;
     const goal=context.settings.goal;
-    const saved=next.parked?.[goal]?.[cadence];
+    const parked=next.parked?.[goal]?.[cadence];
+    const saved=parked?alignWindow(parked):undefined;
     if(window&&window.goal!==undefined&&window.goal!==goal){
       const challenge=getChallenge(window);
       if((saved&&now<saved.endsAt)||(challenge?.profiles&&!challenge.profiles.includes(goal))){
@@ -251,13 +280,13 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
     }
     if (!window || !getChallenge(window) || now>=window.endsAt) {
       const start = window && now>=window.endsAt
-        ? window.endsAt+Math.floor((now-window.endsAt)/duration[cadence])*duration[cadence]
+        ? renewedStart(cadence,window.endsAt,now)
         : now;
       window = draw(cadence,start,rows,weightKg,context,previous?.challengeId);
     }
     const challenge = getChallenge(window)!;
     let checks = progressFor(window,entries,rows,weightKg,now,context);
-    if (confirmation && window===previous && confirmation.cadence===cadence
+    if (confirmation && previous && window.startsAt===previous.startsAt && window.challengeId===previous.challengeId && confirmation.cadence===cadence
       && confirmation.startsAt===window.startsAt && confirmation.challengeId===window.challengeId
       && checks.every(check=>check.attestation||check.current>=check.target)) {
       const confirmed = checks.flatMap(check=>check.attestation?[check.attestation]:[]);
