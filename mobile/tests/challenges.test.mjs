@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateSummary } from '../src/domain/activity.ts';
 import { CHALLENGES } from '../src/domain/challengeSelection.ts';
-import { advanceChallenges, challengeMultiplier, challengeProgress } from '../src/domain/challenges.ts';
+import { advanceChallenges, challengeMultiplier, challengeProgress, challengeEnd } from '../src/domain/challenges.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24*HOUR;
-const start = Date.parse('2026-11-22T00:00:00Z');
+const start = new Date(2026,10,22,0,0,0,0).getTime();
 const window = (challengeId,cadence='daily',startsAt=start)=>({
-  challengeId,cadence,startsAt,endsAt:startsAt+DAY*(cadence==='daily'?1:7),confirmed:[],
+  challengeId,cadence,startsAt,endsAt:challengeEnd(cadence,startsAt),confirmed:[],
 });
 const active = (daily,weekly=window('all','weekly'))=>({active:{daily,weekly},bonuses:[]});
 const lift = (offset,series=1,exerciseId='dc-barre')=>{
@@ -36,7 +36,7 @@ test('une confirmation active le bonus, renouvelle le défi et reste idempotente
   assert.equal(next.bonuses.length,1);
   assert.equal(next.bonuses[0].endsAt,start+DAY);
   assert.equal(next.active.daily.startsAt,now);
-  assert.equal(next.active.daily.endsAt,now+DAY);
+  assert.equal(next.active.daily.endsAt,start+DAY);
   assert.notEqual(next.active.daily.challengeId,'water');
   assert.strictEqual(advanceChallenges(next,entries,75,now,daily),next);
   const summary=calculateSummary(entries,next.bonuses);
@@ -66,7 +66,7 @@ test('le défi hebdo se renouvelle après des séries sur des jours distincts',(
   const next=advanceChallenges(state,entries,75,now);
   assert.equal(next.bonuses[0].endsAt,start+7*DAY);
   assert.equal(next.active.weekly.startsAt,now);
-  assert.equal(next.active.weekly.endsAt,now+7*DAY);
+  assert.equal(next.active.weekly.endsAt,start+9*DAY);
 });
 
 test('les fenêtres se multiplient aux bornes exactes et les XP de succès gardent leur valeur',()=>{
@@ -143,6 +143,27 @@ test('un record de charge utilise uniquement une référence avec le même nombr
   assert.equal(challengeProgress(daily,[before,current],75,start+HOUR)[0].current,0);
   current.items[0].sets[0].reps=10;
   assert.equal(challengeProgress(daily,[before,current],75,start+HOUR)[0].current,1);
+});
+
+ test('les défis et leurs bonus se terminent à minuit local, sans prolongation après réussite',()=>{
+  const noon=new Date(2026,11,8,12).getTime();
+  const midnight=new Date(2026,11,9,0).getTime();
+  const weekEnd=new Date(2026,11,15,0).getTime();
+  assert.equal(challengeEnd('daily',noon),midnight);
+  assert.equal(challengeEnd('weekly',noon),weekEnd);
+  const daily=window('water','daily',noon);
+  const next=advanceChallenges(active(daily,window('three-days','weekly',noon)),[],75,noon+HOUR,daily);
+  assert.equal(next.bonuses[0].endsAt,midnight);
+  assert.equal(challengeMultiplier(noon,next.bonuses),1.5);
+  assert.equal(challengeMultiplier(midnight-1,next.bonuses),1.5);
+  assert.equal(challengeMultiplier(midnight,next.bonuses),1);
+  assert.equal(next.active.daily.endsAt,midnight);
+});
+test('un défi ancien encore actif est réaligné sur minuit',()=>{
+  const noon=new Date(2026,11,8,12).getTime();
+  const daily={...window('water','daily',noon),endsAt:noon+DAY};
+  const next=advanceChallenges(active(daily,window('three-days','weekly',noon)),[],75,noon+HOUR);
+  assert.equal(next.active.daily.endsAt,new Date(2026,11,9).getTime());
 });
 
 test('une saisie est consommée dans l’ordre et le reste est disponible pour le défi suivant',()=>{
