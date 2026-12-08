@@ -22,9 +22,9 @@ test('pompes et tractions utilisent une fraction du poids corporel', () => {
 });
 test('cardio : intensité et répartition', () => {
   const x = xpForCardio(30, 'high', { cardio: 70, quadriceps: 20, mollets: 10 });
-  assert.equal(x.domainXp, 4500);
-  assert.equal(x.skills.cardio, 3150);
-  assert.equal(x.skills.quadriceps, 900);
+  assert.equal(x.domainXp, 900);
+  assert.equal(x.skills.cardio, 630);
+  assert.equal(x.skills.quadriceps, 180);
 });
 test('succès ajoutés au seul domaine', () => {
   const r = addAchievementReward({domainXp:100,skills:{pectoraux:80}},[250]);

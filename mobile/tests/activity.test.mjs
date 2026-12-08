@@ -23,11 +23,11 @@ test('pompes : fraction du poids corporel plutôt que masse totale',()=>{
   const b=calculateEntry(entry('b','2026-11-12T10:00:00Z',[weighted('y','tractions-pronation',10,0)]));
   assert.ok(a.domainXp>0&&b.domainXp>0);
 });
-test('cardio 30 minutes haute intensité distribue 4500 XP',()=>{
+test('cardio 30 minutes haute intensité distribue 900 XP',()=>{
   const e=entry('a','2026-11-12T10:00:00Z',[timed('x','velo',1800,'high')]);
   const xp=calculateEntry(e);
-  assert.equal(xp.domainXp,4500);
-  assert.equal(xp.skills.cardio,3150);
+  assert.equal(xp.domainXp,900);
+  assert.equal(xp.skills.cardio,630);
 });
 test('gainage se mesure en temps, sans reps',()=>{
   const xp=calculateEntry(entry('a','2026-11-12T10:00:00Z',[timed('x','gainage-planche',120)]));
@@ -102,4 +102,9 @@ test('supprimer une saisie recalcule les succès, les séances et le niveau',()=
   assert.equal(without.unlocks.length,0);
   assert.equal(groupSessions(without).length,0);
   assert.equal(without.domainXp,0);
+});
+
+test('glute bridge et reverse fly utilisent les nouveaux étalons',()=>{
+ const e={...entry('g','2026-11-12T10:00:00Z',[weighted('g','glute-bridge',10,140)]),bodyweightKg:80};assert.equal(calculateEntry(e).domainXp,100);
+ assert.equal(calculateEntry(entry('r','2026-11-12T10:00:00Z',[weighted('r','reverse-fly',10,45)])).domainXp,100);
 });

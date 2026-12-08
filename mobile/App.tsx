@@ -1,10 +1,12 @@
+import { Celebration, type CelebrationItem } from './src/components/Celebration';
+import { UpdateSettings, useAppUpdates } from './src/components/UpdateSettings';
 import { ChallengePreferences } from './src/components/ChallengePreferences';
 import { GOALS, EMPTY_CHALLENGE_CONTEXT, type ChallengeContext, type ChallengeSettings, type BodyMeasurement } from './src/domain/challengeGoals';
 import { paletteFor } from './src/domain/themes';
 import { openRestTimerOverlaySettings, syncRestTimerOverlay } from './src/services/restTimer';
 import { SkillTotalXpBar, SkillXpSwitch } from './src/components/SkillXpComparison';
 import { ChallengePanel, formatMultiplier } from './src/components/ChallengePanel';
-import { advanceChallenges, challengeMultiplier, EMPTY_CHALLENGES, type ChallengeWindow } from './src/domain/challenges';
+import { advanceChallenges, challengeMultiplier, getChallenge, EMPTY_CHALLENGES, type ChallengeBonus, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line, Polyline } from 'react-native-svg';
 import { Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
@@ -92,7 +94,7 @@ function LinkCard({name,sub,p,onPress,mark}:{name:string;sub:string;p:UiPalette;
 }
 const PROFILE_SECTIONS={
   identity:'Mon profil',avatar:'Avatar',theme:'Thème et apparence',preferences:'Défis et préférences',
-  notifications:'Notifications',measurement:'Ajouter une pesée',
+  notifications:'Notifications',updates:'Mises à jour',measurement:'Ajouter une pesée',
 } as const;
 const PROFILE_THEMES=[
   ['dark','Violet'],['earth','Terre'],['ocean','Océan'],['forest','Forêt'],['ember','Braises'],['neon','Néon'],
@@ -183,20 +185,6 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
     </Card>}
   </View>;
 }
-function Celebration({title,details,p,onClose}:{title:string;details:string[];p:UiPalette;onClose:()=>void}){
-  const scale=React.useRef(new Animated.Value(0.7)).current;
-  useEffect(()=>{Animated.spring(scale,{toValue:1,friction:5,tension:55,useNativeDriver:true}).start()},[scale]);
-  return <Modal visible transparent animationType="fade" onRequestClose={onClose}>
-    <View style={{flex:1,justifyContent:'center',backgroundColor:'#000C',padding:22}}>
-      <Animated.View style={{backgroundColor:p.card,borderColor:p.accent,borderWidth:2,borderRadius:24,padding:24,alignItems:'center',transform:[{scale}]}}>
-        <Text style={{color:p.accent,fontSize:46,marginBottom:4}}>✦</Text>
-        <Text style={{color:p.text,fontSize:25,fontWeight:'900',textAlign:'center'}}>{title}</Text>
-        {details.map((d,i)=><Text key={i} style={{color:p.muted,fontSize:15,marginTop:11,textAlign:'center'}}>{d}</Text>)}
-        <View style={{marginTop:22}}><Action p={p} accent label="Continuer" onPress={onClose}/></View>
-      </Animated.View>
-    </View>
-  </Modal>;
-}
 function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
   const values=[...sessions.slice(0,7)].reverse();
   const max=Math.max(1,...values.map(v=>v.xp));
@@ -264,7 +252,7 @@ export default function App(){
   const [nameDraft,setNameDraft]=useState(''),[weightDraft,setWeightDraft]=useState('70');
   const [challengeReminders,setChallengeReminders]=useState(CHALLENGE_REMINDER_DEFAULTS);
   const [reminder,setReminder]=useState<ReminderSettings>(DEFAULT_REMINDER);
-  const [celebrations,setCelebrations]=useState<{key:string;title:string;details:string[]}[]>([]);
+  const [celebrations,setCelebrations]=useState<CelebrationItem[]>([]);
   const [editingEntry,setEditingEntry]=useState<ActivityEntry|null>(null);
   const [editingItemId,setEditingItemId]=useState<string|null>(null);
   const [templates,setTemplates]=useState<EntryTemplate[]>([]);
@@ -274,6 +262,7 @@ export default function App(){
   const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
   const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   const p=paletteFor(profile.theme,profile.colorMode);
+  const updates=useAppUpdates(ready);
   const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses]);
   const progress=progressFromTotalXp(summary.domainXp);
   const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
@@ -372,7 +361,7 @@ export default function App(){
     const refresh=()=>{
       const next=advanceChallenges(challenges,entries,profile.weightKg,Date.now(),undefined,challengeContext);
       if(next===challenges)return;
-      try{saveChallenges(next);setChallenges(next);}
+      try{saveChallenges(next);setChallenges(next);if(next.bonuses.length>challenges.bonuses.length)musculationCelebrations(calculateSummary(entries,next.bonuses),next.bonuses);}
       catch(e){console.warn('CorXP défis',e);}
     };
     const nextExpiry=Math.min(...Object.values(challenges.active).map(window=>window.endsAt));
@@ -432,7 +421,7 @@ export default function App(){
       else saveEntretienEntry(entry);
       setEntretienEntries(listEntretienEntries());
       // Même file de célébrations que Musculation : une popup par niveau et par succès.
-      const newCelebrations:{key:string;title:string;details:string[]}[]=[];
+      const newCelebrations:CelebrationItem[]=[];
       const previousDomainLevel=entretienProgress(before.domainXp).level;
       const nextDomainLevel=entretienProgress(after.domainXp).level;
       for(let level=previousDomainLevel+1;level<=nextDomainLevel;level++){
@@ -469,8 +458,11 @@ export default function App(){
     setReminder(next);
     Alert.alert('Rappels enregistrés',next.enabled?'Notifications programmées pour les jours sélectionnés.':'Notifications désactivées.');
   };
-  const musculationCelebrations=(updated:Summary)=>{
-    const items:{key:string;title:string;details:string[]}[]=[];
+  const musculationCelebrations=(updated:Summary,bonuses:readonly ChallengeBonus[]=challenges.bonuses)=>{
+    const items:CelebrationItem[]=[];
+    for(const [index,bonus] of bonuses.slice(challenges.bonuses.length).entries()){
+      items.push({key:`challenge-${challenges.bonuses.length+index}-${bonus.cadence}`,kind:'challenge',title:bonus.cadence==='daily'?'Défi quotidien réussi !':'Défi hebdomadaire réussi !',details:[getChallenge(bonus)?.name??'Défi accompli',`Multiplicateur ×${fmt(bonus.multiplier)} XP`,`Actif jusqu’au ${new Date(bonus.endsAt).toLocaleString('fr-FR')}`]});
+    }
     const beforeDomain=progressFromTotalXp(summary.domainXp).level;
     const afterDomain=progressFromTotalXp(updated.domainXp).level;
     for(let level=beforeDomain+1;level<=afterDomain;level++){
@@ -516,7 +508,7 @@ export default function App(){
       if(next!==challenges){
         saveChallenges(next);
         setChallenges(next);
-        musculationCelebrations(calculateSummary(entries,next.bonuses));
+        musculationCelebrations(calculateSummary(entries,next.bonuses),next.bonuses);
       }
     }catch(error){Alert.alert('Mesure non enregistrée',String(error));}
   };
@@ -528,14 +520,14 @@ export default function App(){
       const updated=calculateSummary(entries,next.bonuses);
       saveChallenges(next);
       setChallenges(next);
-      musculationCelebrations(updated);
+      musculationCelebrations(updated,next.bonuses);
     }catch(e){Alert.alert('Validation impossible',String(e));}
   };
   const saveEntry=(submitted:ActivityEntry)=>{
     const templateId=editingEntry?undefined:loadDraft<string>(ENTRY_TEMPLATE_SOURCE_KEY)??undefined;
     const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):{...submitted,templateId};
     const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
-    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now(),undefined,challengeContext);
+    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now(),undefined,challengeContext,editingEntry?undefined:entry.id);
     const updated=calculateSummary(next,nextChallenges.bonuses);
     const challengeUpdate=nextChallenges===challenges?undefined:nextChallenges;
     if(editingEntry)updateEntry(entry,challengeUpdate);
@@ -546,7 +538,7 @@ export default function App(){
     setChallenges(nextChallenges);
     setEntries(next);
     go(editingEntry?'dashboard':'domain');
-    musculationCelebrations(updated);
+    musculationCelebrations(updated,nextChallenges.bonuses);
   };
   const openTemplates=(fromEntry:boolean)=>{
     setTemplatePicker(fromEntry);
@@ -624,7 +616,7 @@ export default function App(){
   const profileRows=[
     ['identity',profile.name||'Sans nom'],['avatar',''],
     ['theme',PROFILE_THEMES.find(([id])=>id===profile.theme)?.[1]??''],
-    ['preferences',GOALS[challengeContext.settings.goal]],['notifications',''],
+    ['preferences',GOALS[challengeContext.settings.goal]],['notifications',''],['updates',Constants.expoConfig?.version??''],
   ] as const;
   return <SafeAreaView style={{flex:1,backgroundColor:p.bg}}>
     <StatusBar hidden />
@@ -834,6 +826,7 @@ export default function App(){
           </View>)}
         </View>
       </>:null}
+      {profileSection==='updates'?<UpdateSettings p={p} updates={updates}/>:null}
       {profileSection==='notifications'?<>
         <ReminderSettingsPanel p={p} settings={reminder} onSave={updateReminder}
           description="Une notification locale qui rappelle ton niveau et te motive à progresser, les jours choisis."/>
@@ -850,7 +843,7 @@ export default function App(){
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}
-    {celebrations.length>0?<Celebration key={celebrations[0].key} title={celebrations[0].title} details={celebrations[0].details}
+    {celebrations.length>0?<Celebration key={celebrations[0].key} item={celebrations[0]}
       p={p} onClose={()=>setCelebrations(queue=>queue.slice(1))}/>:null}
     <ModalFrame visible={info} onClose={closeModal} p={p}>
       <Heading text="Comment ça marche ?" p={p}/>

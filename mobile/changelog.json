@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.6.0",
+    "changes": [
+      "Cardio : 20 XP par minute à intensité moyenne ; gainage inchangé.",
+      "Glute bridge : étalon 10 × 180 kg effectifs ; Reverse Fly machine : 10 × 45 kg.",
+      "Les nouvelles saisies sont consommées dans l’ordre entre les défis successifs, jusqu’à la répétition de validation.",
+      "Défis quotidiens et hebdomadaires : échéances à minuit local, multiplicateurs jusqu’à leur échéance.",
+      "Mises à jour GitHub depuis le profil, source configurable et installation Android.",
+      "Célébrations animées avec halo, rayons, particules, médailles et popup individuelle pour chaque défi réussi, niveau ou succès."
+    ]
+  },
+  {
     "version": "0.5.0",
     "changes": [
       "Illustrations des 150 défis dans le catalogue, les défis actifs et l’historique.",

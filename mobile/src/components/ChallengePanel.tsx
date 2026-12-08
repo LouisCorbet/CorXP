@@ -87,7 +87,7 @@ export function ChallengePanel({p,state,entries,weightKg,dark,context,onConfirm}
             </View>:tab==='catalog'?<ChallengeLibrary p={p} dark={dark} context={context} weightKg={weightKg}/> :
              showHistory ? (state.bonuses.length===0?<Text style={{color:p.muted}}>Aucun défi réussi pour le moment.</Text>:
               [...state.bonuses].sort((a,b)=>(b.completedAt??b.startsAt)-(a.completedAt??a.startsAt)).map(bonus=><Pressable accessibilityRole="button" onPress={()=>setDetail(bonus)}
-                key={`${bonus.cadence}-${bonus.startsAt}`} style={{
+                key={`${bonus.cadence}-${bonus.startsAt}-${bonus.cursor?.entryId??''}-${bonus.cursor?.setIndex??''}-${bonus.cursor?.offset??''}`} style={{
                   backgroundColor:p.card,borderLeftWidth:4,borderColor:colors[bonus.cadence].line,borderRadius:8,padding:10,marginBottom:8,
                 }}>
                 <View style={{flexDirection:'row',alignItems:'center',gap:9,marginBottom:5}}>
@@ -143,7 +143,7 @@ export function ChallengePanel({p,state,entries,weightKg,dark,context,onConfirm}
               Bonus actifs{bonuses.length?` · ${formatMultiplier(multiplier)}`:''}
             </Text>
             {bonuses.length===0?<Text style={{color:p.muted}}>Aucun bonus actif.</Text>:bonuses.map(bonus=><View
-              key={`${bonus.cadence}-${bonus.startsAt}`} style={{borderLeftWidth:4,borderColor:colors[bonus.cadence].line,paddingLeft:8,marginVertical:5}}>
+              key={`${bonus.cadence}-${bonus.startsAt}-${bonus.cursor?.entryId??''}-${bonus.cursor?.setIndex??''}-${bonus.cursor?.offset??''}`} style={{borderLeftWidth:4,borderColor:colors[bonus.cadence].line,paddingLeft:8,marginVertical:5}}>
               <Text style={{color:p.text,fontWeight:'800'}}>
                 {labels[bonus.cadence]} · {getChallenge(bonus)?.name} · {formatMultiplier(bonus.multiplier)}
               </Text>

@@ -9,6 +9,7 @@ export type Intensity = 'low' | 'medium' | 'high';
 export const INTENSITY = { low: 0.5, medium: 1, high: 1.5 } as const;
 export const RULES_VERSION = 3;
 export const XP_PER_REFERENCE_SET=100;
+export const XP_PER_CARDIO_MINUTE=20;
 export type XpBreakdown = { domainXp: number; skills: Partial<Record<Skill, number>> };
 
 export function xpToNextLevel(level: number): number {
@@ -70,7 +71,7 @@ export function xpForCardio(minutes: number, intensity: Intensity, contributions
   if (!(intensity in INTENSITY)) throw new RangeError('Intensité invalide');
   assertContributions(contributions, true);
   if (!contributions.cardio || contributions.cardio <= 50) throw new RangeError('Cardio doit être majoritaire');
-  return distributePracticeXp(XP_PER_REFERENCE_SET*minutes*INTENSITY[intensity],contributions,true);
+  return distributePracticeXp(XP_PER_CARDIO_MINUTE*minutes*INTENSITY[intensity],contributions,true);
 }
 
 /** Les succès ne créditent que le domaine. */

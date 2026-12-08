@@ -32,6 +32,7 @@ const descriptions:Record<string,string>={
   'elevations-laterales-halteres':'Debout, coudes légèrement fléchis, lève les haltères sur les côtés jusqu’à hauteur d’épaules sans balancer le corps.',
   'elevations-laterales-poulie':'Debout à côté d’une poulie basse, élève latéralement le bras en contrôlant la tension du câble.',
   'elevations-frontales-halteres':'Haltères devant les cuisses, lève les bras devant toi jusqu’à hauteur d’épaules puis redescends lentement.',
+  'reverse-fly':'Assis face au dossier de la machine, ouvre les bras vers l’arrière avec les coudes légèrement fléchis, puis reviens lentement sans hausser les épaules.',
   'oiseau-halteres':'Buste penché, coudes légèrement fléchis, écarte les haltères vers l’extérieur pour solliciter l’arrière des épaules.',
   'face-pull':'Avec une corde fixée haut, tire vers le visage en ouvrant les coudes et en rapprochant les omoplates.',
   'curl-barre':'Debout, coudes près du buste, fléchis les avant-bras avec la barre sans balancer le torse puis redescends.',
