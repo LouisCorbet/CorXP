@@ -193,13 +193,13 @@ Configurer le reverse proxy existant selon [docs/SERVER.md](docs/SERVER.md). Les
 
 La branche d'intégration `feat/corxp-v1-integration` contient une première application fonctionnelle en local :
 
-- Accueil illustré, domaine Musculation, 16 compétences (15 muscles + cardio), courbe de niveaux illimités (`k=2.627`).
+- Accueil direct sur la Musculation, 16 compétences (15 muscles + cardio), courbe de niveaux illimités (`k=2.627`).
 - Profil avec poids, nom, avatar et thèmes Dark RPG / Light organique, sauvegardés en SQLite.
 - Catalogue de plus de 75 exercices, fiches illustrées en SVG, consignes et répartitions musculaires ; choix par zone, muscle dominant, recherche, favoris et récents.
 - Saisie multi-exercices avec séries répétées, boutons +/- et pavé numérique dédié, récupération 1/2/3 min, poids du corps, durées et intensité cardio. Bouton « Valider la saisie ».
 - Historique regroupant **toutes les saisies du même jour local** en séance, détail en modale, records par nombre exact de répétitions et durée.
-- Succès progressifs (métaux et pierres), déblocage automatique et bonus d'XP **au domaine uniquement** ; moteur de XP déterministe, réévalué à partir des données brutes.
-- SQLite exclusivement locale. La somme des XP musculaires égale les XP de pratique Musculation. Les récompenses de succès s’ajoutent uniquement au domaine.
+- Succès progressifs (métaux et pierres), déblocage automatique et bonus d'XP **au niveau Musculation uniquement** ; moteur de XP déterministe, réévalué à partir des données brutes.
+- SQLite exclusivement locale. La somme des XP musculaires égale les XP de pratique Musculation. Les récompenses de succès s’ajoutent uniquement au niveau Musculation.
 
 ### Tester sur le poste de développement
 

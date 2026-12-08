@@ -22,10 +22,7 @@ import { listEntryTemplates, saveEntryTemplate, prepareEntryDraft, loadChallenge
 import { scheduleMotivation, scheduleChallengeReminder, type ChallengeReminder } from './src/services/reminders';
 import { ReminderSettingsPanel } from './src/components/ReminderSettingsPanel';
 import ProgressWidget from './src/widgets/ProgressWidget';
-import GlobalProgressWidget from './src/widgets/GlobalProgressWidget';
-import EntretienProgressWidget from './src/widgets/EntretienProgressWidget';
-import { globalProgressFromDomains } from './src/domain/globalProgress';
-import { prepareDomainWidgetImages, prepareEntretienWidgetImages, prepareGlobalWidgetImage } from './src/services/widgetImages';
+import { prepareDomainWidgetImages } from './src/services/widgetImages';
 import { Action, ExercisePicker, titleCase, type UiPalette } from './src/components/ExercisePicker';
 import { AchievementArt, DomainArt, ExerciseArt, MusclePie, artColor, AvatarArt, ThemeArt } from './src/components/Art';
 import { ExerciseXpDetails } from './src/components/ExerciseXpDetails';
@@ -33,11 +30,8 @@ import { EntryScreen } from './src/components/EntryScreen';
 import { RestTimer, useRestTimer } from './src/components/RestTimer';
 import { ENTRY_DRAFT_KEY, ENTRY_TEMPLATE_SOURCE_KEY, TEMPLATE_EDITOR_KEY, replaceExercise, type EntryTemplate } from './src/domain/entryDraft';
 import { clearDraft, loadDraft, saveDraft } from './src/data/draftStore';
-import { EntretienArt, EntretienProgressBar, EntretienDomain, EntretienHistory, EntretienCatalog, EntretienAchievements, EntretienEntryScreen } from './src/components/EntretienScreens';
-import { calculateEntretien, entretienProgress, ENTRETIEN_SKILLS, ENTRETIEN_ACHIEVEMENTS, ENTRETIEN_LABELS, type EntretienTask, type EntretienEntry } from './src/domain/entretien';
-import { ensureEntretienSchema, listEntretienEntries, listEntretienFavorites, saveEntretienEntry, updateEntretienEntry, deleteEntretienEntry, toggleEntretienFavorite } from './src/data/entretienStore';
 
-type Screen='home'|'profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'templates'|'template-editor'|'changelog'|'entretien'|'entretien-entry'|'entretien-history'|'entretien-catalog'|'entretien-achievements';
+type Screen='profile'|'domain'|'entry'|'exercises'|'achievements'|'dashboard'|'templates'|'template-editor'|'changelog';
 const CHALLENGE_REMINDER_DEFAULTS:Record<ChallengeReminder,ReminderSettings>={
   daily:{...DEFAULT_REMINDER,weekdays:[1,2,3,4,5,6,7]},
   weekly:{...DEFAULT_REMINDER,weekdays:[2]},
@@ -134,7 +128,7 @@ function AchievementList({p,summary}:{p:UiPalette;summary:Summary}){
       <View style={{flex:1}}>
         <Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{a.title} {win?'✓':'🔒'}</Text>
         <Text style={{color:p.muted,fontSize:13,marginTop:4}}>{a.description}</Text>
-        <Text style={{color:p.accent,fontWeight:'700',marginTop:5}}>{fmt(musculationAchievementValue(a,summary))} / {fmt(a.target)} {a.metric==='kg'||a.metric==='maxKg'?'kg':a.metric==='minutes'?'min':''} · +{fmt(a.rewardXp)} XP domaine</Text>
+        <Text style={{color:p.accent,fontWeight:'700',marginTop:5}}>{fmt(musculationAchievementValue(a,summary))} / {fmt(a.target)} {a.metric==='kg'||a.metric==='maxKg'?'kg':a.metric==='minutes'?'min':''} · +{fmt(a.rewardXp)} XP Musculation</Text>
         {win?<Text style={{color:p.muted,fontSize:12}}>Obtenu le {dateLabel(win.at.slice(0,10))}</Text>:null}
       </View>
     </View></Card>;
@@ -243,7 +237,7 @@ export default function App(){
   const timerBottom=React.useRef(0);
   const entryScrollOffset=React.useRef(0);
   const entryScroll=React.useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const [screen,setScreen]=useState<Screen>('home'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
+  const [screen,setScreen]=useState<Screen>('domain'),[profile,setProfile]=useState<StoredProfile>(blank),[entries,setEntries]=useState<ActivityEntry[]>([]);
   const [challengeContext,setChallengeContext]=useState(EMPTY_CHALLENGE_CONTEXT);
   const [profileSection,setProfileSection]=useState<keyof typeof PROFILE_SECTIONS|null>(null);
   const [fatDraft,setFatDraft]=useState('');
@@ -259,15 +253,10 @@ export default function App(){
   const [templateEditor,setTemplateEditor]=useState<EntryTemplate|null>(null);
   const [templatePicker,setTemplatePicker]=useState(false);
   const entryDraftKey=editingEntry?`musculation-edit-${editingEntry.id}-${editingItemId}`:ENTRY_DRAFT_KEY;
-  const [entretienEntries,setEntretienEntries]=useState<EntretienEntry[]>([]),[entretienFavorites,setEntretienFavorites]=useState<string[]>([]);
-  const [entretienSelected,setEntretienSelected]=useState<EntretienTask|null>(null),[entretienEditing,setEntretienEditing]=useState<EntretienEntry|null>(null);
   const p=paletteFor(profile.theme,profile.colorMode);
   const updates=useAppUpdates(ready);
   const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses]);
   const progress=progressFromTotalXp(summary.domainXp);
-  const entretienSummary=useMemo(()=>calculateEntretien(entretienEntries),[entretienEntries]);
-  const entretienWidgetProgress=entretienProgress(entretienSummary.domainXp);
-  const globalProgress=globalProgressFromDomains([summary.domainXp,entretienSummary.domainXp]);
   const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
   useEffect(()=>{
     try{
@@ -293,7 +282,7 @@ export default function App(){
         daily:loadDraft<ReminderSettings>(challengeReminderKey('daily'))??CHALLENGE_REMINDER_DEFAULTS.daily,
         weekly:loadDraft<ReminderSettings>(challengeReminderKey('weekly'))??CHALLENGE_REMINDER_DEFAULTS.weekly,
       });
-      setReminder(loadReminder());ensureEntretienSchema();setEntretienEntries(listEntretienEntries());setEntretienFavorites(listEntretienFavorites());setReady(true);
+      setReminder(loadReminder());setReady(true);
     }catch(e){console.error('CorXP startup',e);setError(String(e));}
   },[]);
   useEffect(()=>{
@@ -304,41 +293,18 @@ export default function App(){
       bgColor:p.bg,cardColor:p.raised,accentColor:p.accent,
       textColor:p.text,mutedColor:p.muted
     };
-    void Promise.all([
-      prepareDomainWidgetImages().catch(error=>{
-        console.warn('CorXP widget domaine',error);
-        return {accentIconUri:'',inkIconUri:''};
-      }),
-      prepareEntretienWidgetImages().catch(error=>{
-        console.warn('CorXP widget entretien',error);
-        return {accentIconUri:'',inkIconUri:'',shadeIconUri:''};
-      }),
-      prepareGlobalWidgetImage().catch(error=>{
-        console.warn('CorXP widget global',error);
-        return {crystalIconUri:''};
-      })
-    ]).then(([domainImages,entretienImages,globalImages])=>{
+    void prepareDomainWidgetImages().catch(error=>{
+      console.warn('CorXP widget musculation',error);
+      return {accentIconUri:'',inkIconUri:''};
+    }).then(domainImages=>{
       if(!active)return;
-      // Chaque widget conserve son propre snapshot et ses propres XP.
       ProgressWidget.updateSnapshot({
         level:progress.level,totalXp:summary.domainXp,earnedInLevel:progress.earnedInLevel,
         requiredForNext:progress.requiredForNext,...palette,...domainImages
       });
-      EntretienProgressWidget.updateSnapshot({
-        level:entretienWidgetProgress.level,totalXp:entretienSummary.domainXp,
-        earnedInLevel:entretienWidgetProgress.earnedInLevel,
-        requiredForNext:entretienWidgetProgress.requiredForNext,
-        cardColor:palette.cardColor,accentColor:palette.accentColor,
-        textColor:palette.textColor,mutedColor:palette.mutedColor,...entretienImages
-      });
-      GlobalProgressWidget.updateSnapshot({
-        level:globalProgress.level,totalXp:globalProgress.totalXp,
-        earnedInLevel:globalProgress.earnedInLevel,
-        requiredForNext:globalProgress.requiredForNext,...palette,...globalImages
-      });
     }).catch(error=>console.warn('CorXP widget snapshot',error));
     return ()=>{active=false};
-  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,entretienSummary.domainXp,entretienWidgetProgress.level,entretienWidgetProgress.earnedInLevel,entretienWidgetProgress.requiredForNext,ready,profile.theme,profile.colorMode]);
+  },[summary.domainXp,progress.level,progress.earnedInLevel,progress.requiredForNext,ready,profile.theme,profile.colorMode]);
   useEffect(()=>{
     if(!ready)return;
     const refreshTimer=()=>void syncRestTimerOverlay(loadDraft<number>('rest-timer-deadline'));
@@ -400,52 +366,14 @@ export default function App(){
     setScreen(next);
   };
   useEffect(()=>{
-    if(screen!=='entry'||!editingEntry)return;
+    if(screen==='domain')return;
     const subscription=BackHandler.addEventListener('hardwareBackPress',()=>{
-      go('dashboard');
+      if(screen==='template-editor'){Alert.alert('Quitter la saisie type ?', 'Les modifications non enregistrées seront perdues.',[{text:'Continuer',style:'cancel'},{text:'Quitter',style:'destructive',onPress:()=>{clearDraft(TEMPLATE_EDITOR_KEY);setTemplateEditor(null);go('templates');}}]);return true;}
+      go(screen==='entry'&&editingEntry?'dashboard':screen==='templates'&&templatePicker?'entry':screen==='changelog'?'profile':'domain');
       return true;
     });
     return ()=>subscription.remove();
-  },[screen,editingEntry,entryDraftKey]);
-  const toggleEntretien=(id:string)=>{try{toggleEntretienFavorite(id);setEntretienFavorites(listEntretienFavorites());}catch(e){Alert.alert('Favoris',String(e));}};
-  const removeEntretien=(id:string)=>{try{deleteEntretienEntry(id);setEntretienEntries(listEntretienEntries());}catch(e){Alert.alert('Suppression impossible',String(e));}};
-  const openEntretienEntry=(task?:EntretienTask,editing?:EntretienEntry)=>{setEntretienSelected(task??null);setEntretienEditing(editing??null);go('entretien-entry');};
-  const saveEntretien=(entry:EntretienEntry)=>{
-    try{
-      const before=calculateEntretien(entretienEntries);
-      const nextEntries=entretienEditing
-        ?entretienEntries.map(previous=>previous.id===entry.id?entry:previous)
-        :[...entretienEntries,entry];
-      const after=calculateEntretien(nextEntries);
-      if(entretienEditing)updateEntretienEntry(entry);
-      else saveEntretienEntry(entry);
-      setEntretienEntries(listEntretienEntries());
-      // Même file de célébrations que Musculation : une popup par niveau et par succès.
-      const newCelebrations:CelebrationItem[]=[];
-      const previousDomainLevel=entretienProgress(before.domainXp).level;
-      const nextDomainLevel=entretienProgress(after.domainXp).level;
-      for(let level=previousDomainLevel+1;level<=nextDomainLevel;level++){
-        newCelebrations.push({key:`entretien-domain-${level}`,title:'Niveau Entretien atteint !',
-          details:[`Niveau ${level}`,`XP cumulées : ${fmt(after.domainXp)}`]});
-      }
-      for(const skill of ENTRETIEN_SKILLS){
-        const previousLevel=entretienProgress(before.skills[skill]).level;
-        const nextLevel=entretienProgress(after.skills[skill]).level;
-        for(let level=previousLevel+1;level<=nextLevel;level++){
-          newCelebrations.push({key:`entretien-skill-${skill}-${level}`,title:'Compétence améliorée !',
-            details:[`${ENTRETIEN_LABELS[skill]} · niveau ${level}`]});
-        }
-      }
-      const unlockedBefore=new Set(before.unlocks.map(u=>u.id));
-      for(const unlock of after.unlocks.filter(u=>!unlockedBefore.has(u.id))){
-        const achievement=ENTRETIEN_ACHIEVEMENTS.find(a=>a.id===unlock.id);
-        if(achievement)newCelebrations.push({key:`entretien-achievement-${unlock.id}`,title:'Succès débloqué !',
-          details:[achievement.title,ENTRETIEN_LABELS[achievement.skill],achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]});
-      }
-      if(newCelebrations.length)setCelebrations(queue=>[...queue,...newCelebrations]);
-      if(entretienEditing){setEntretienEditing(null);go('entretien-history');}
-    }catch(e){Alert.alert('Enregistrement impossible',String(e));}
-  };
+  },[screen,editingEntry,entryDraftKey,templatePicker]);
   const updateChallengeReminder=async(kind:ChallengeReminder,next:ReminderSettings)=>{
     await scheduleChallengeReminder(kind,next);
     saveDraft(challengeReminderKey(kind),next);
@@ -479,7 +407,7 @@ export default function App(){
     for(const unlocked of updated.unlocks.filter(u=>!unlockedBefore.has(u.id))){
       const achievement=ALL_MUSCULATION_ACHIEVEMENTS.find(a=>a.id===unlocked.id);
       if(achievement)items.push({key:`achievement-${unlocked.id}`,title:'Succès débloqué !',
-        details:[achievement.title,achievement.description,`+${fmt(achievement.rewardXp)} XP domaine`]});
+        details:[achievement.title,achievement.description,`+${fmt(achievement.rewardXp)} XP Musculation`]});
     }
     if(items.length)setCelebrations(old=>[...old,...items]);
     if(reminder.enabled)void scheduleMotivation(reminder,afterDomain).catch(e=>console.warn('CorXP rappel',e));
@@ -622,7 +550,7 @@ export default function App(){
     <StatusBar hidden />
     <NavigationBar hidden />
     <View style={{paddingHorizontal:20,paddingTop:12,paddingBottom:10,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:p.line}}>
-      <Pressable accessibilityLabel="Accueil" onPress={()=>go('home')}><Text style={{color:p.text,fontWeight:'900',fontSize:24}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
+      <Pressable accessibilityLabel="Accueil" onPress={()=>go('domain')}><Text style={{color:p.text,fontWeight:'900',fontSize:24}}>Cor<Text style={{color:p.accent}}>XP</Text></Text></Pressable>
       {screen!=='entry'&&loadDraft<unknown[]>(ENTRY_DRAFT_KEY)?.length?<Action p={p} small label="Reprendre saisie" onPress={()=>go('entry')}/>:null}
       <Pressable accessibilityLabel="Profil" onPress={()=>go('profile')} style={{backgroundColor:p.secondary,width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',overflow:'hidden'}}><AvatarArt id={profile.avatar} size={44}/></Pressable>
     </View>
@@ -631,44 +559,20 @@ export default function App(){
         entryScrollOffset.current=event.nativeEvent.contentOffset.y;
         setTimerOffscreen(timerBottom.current>0&&entryScrollOffset.current>=timerBottom.current);
       }:undefined} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:18,paddingTop:18,paddingBottom:125}}>
-      {screen!=='home'?<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:16}}>
-        <Action p={p} small label="← Retour" onPress={()=>{
+      {<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:16}}>
+        {screen!=='domain'?<Action p={p} small label="← Retour" onPress={()=>{
           if(screen==='entry')go(editingEntry?'dashboard':'domain');
           else if(screen==='templates')go(templatePicker?'entry':'domain');
           else if(screen==='template-editor')Alert.alert('Quitter la saisie type ?', 'Les modifications non enregistrées seront perdues.',[
             {text:'Continuer',style:'cancel'},{text:'Quitter',style:'destructive',onPress:closeTemplateEditor},
           ]);
-          else go(screen==='profile'||screen==='domain'||screen==='entretien'?'home':screen==='entretien-entry'||screen==='entretien-history'||screen==='entretien-catalog'||screen==='entretien-achievements'?'entretien':'domain');
-        }}/>
+          else go(screen==='changelog'?'profile':'domain');
+        }}/>:null}
         <Text style={{color:p.text,fontSize:23,fontWeight:'900',flex:1}} numberOfLines={1}>
-          {{templates:'Saisies types','template-editor':'Éditer la saisie type',changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier l’exercice':'Saisie en cours',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité',entretien:'Entretien','entretien-entry':'Saisie Entretien','entretien-history':'Historique Entretien','entretien-catalog':'Activités Entretien','entretien-achievements':'Succès Entretien'}[screen]}
+          {{templates:'Saisies types','template-editor':'Éditer la saisie type',changelog:'Nouveautés',profile:'Mon profil',domain:'Musculation',entry:editingEntry?'Modifier l’exercice':'Saisie en cours',exercises:'Exercices',achievements:'Succès',dashboard:'Mon activité'}[screen]}
         </Text>
         {screen==='domain'?<Action p={p} small label="ⓘ" onPress={()=>setInfo(true)}/>:null}
-      </View>:null}
-      {screen==='home'?<View>
-        <Heading p={p} text="Mes domaines" sub={profile.name?`Bienvenue, ${profile.name}`:undefined}/>
-        <Pressable onPress={()=>go('domain')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.highlight,borderColor:p.accent,borderWidth:1,borderRadius:23,padding:20,marginTop:5,overflow:'hidden',transform:[{scale:pressed?0.985:1}]})}>
-          <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
-            <DomainArt size={92} accent={p.accent} ink={p.text}/>
-            <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Musculation</Text>
-              <Text style={{color:p.accent,fontWeight:'800',fontSize:17}}>Niveau {progress.level}</Text>
-              <Text style={{color:p.muted,fontSize:12}}>{fmt(summary.domainXp)} XP cumulées</Text>
-            </View>
-            <Text style={{color:p.accent,fontSize:25}}>›</Text>
-          </View>
-          <Progress xp={summary.domainXp} p={p}/>
-        </Pressable>
-        <Pressable onPress={()=>go('entretien')} style={({pressed})=>({backgroundColor:pressed?p.raised:p.highlight,borderColor:p.accent,borderWidth:1,borderRadius:23,padding:20,marginTop:13,overflow:'hidden'})}>
-          <View style={{flexDirection:'row',gap:15,alignItems:'center'}}>
-            <EntretienArt skill="domain" size={92} accent={p.accent}/>
-            <View style={{flex:1}}><Text style={{color:p.text,fontSize:24,fontWeight:'900'}}>Entretien</Text>
-              <Text style={{color:p.accent,fontWeight:'800',fontSize:17}}>Niveau {entretienProgress(calculateEntretien(entretienEntries).domainXp).level}</Text>
-              <Text style={{color:p.muted,fontSize:12}}>{fmt(calculateEntretien(entretienEntries).domainXp)} XP cumulées</Text>
-            </View><Text style={{color:p.accent,fontSize:25}}>›</Text>
-          </View>
-          <EntretienProgressBar xp={entretienSummary.domainXp} p={p}/>
-        </Pressable>
-      </View>:null}
+      </View>}
       {screen==='changelog'?<View>
         <Heading text="Nouveautés" sub={`Version ${Constants.expoConfig?.version??'développement'}`} p={p}/>
         <Text style={{color:p.muted,marginBottom:12}}>Historique des changements de l'application, du plus récent au plus ancien.</Text>
@@ -698,11 +602,6 @@ export default function App(){
         </Pressable>)}
         <Action p={p} label={`Nouveautés · ${Constants.expoConfig?.version??'développement'}`} onPress={()=>go('changelog')}/>
       </View>:null}
-      {screen==='entretien'?<EntretienDomain p={p} entries={entretienEntries} onHistory={()=>go('entretien-history')} onAchievements={()=>go('entretien-achievements')} onCatalog={()=>go('entretien-catalog')}/>:null}
-      {screen==='entretien-history'?<EntretienHistory p={p} entries={entretienEntries} onEntry={openEntretienEntry} onDelete={removeEntretien}/>:null}
-      {screen==='entretien-catalog'?<EntretienCatalog p={p} favorites={entretienFavorites} onToggle={toggleEntretien}/>:null}
-      {screen==='entretien-achievements'?<EntretienAchievements p={p} entries={entretienEntries}/>:null}
-      {screen==='entretien-entry'?<EntretienEntryScreen key={entretienEditing?.id??'new'} p={p} entries={entretienEntries} favorites={entretienFavorites} onToggle={toggleEntretien} onCommit={saveEntretien} initialTask={entretienSelected} editing={entretienEditing}/>:null}
       {screen==='domain'?<View>
         <View style={{backgroundColor:p.highlight,borderWidth:1,borderColor:p.accent,borderRadius:17,padding:11,marginBottom:12}}>
           <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
@@ -764,7 +663,7 @@ export default function App(){
         <ExercisePicker p={p} favorites={profile.favorites} recent={recents} onChoose={setExerciseInfo}
           onToggleFavorite={id=>updateProfile({...profile,favorites:profile.favorites.includes(id)?profile.favorites.filter(x=>x!==id):[...profile.favorites,id]})}/>
       </View>:null}
-      {screen==='achievements'?<View><Text style={{color:p.muted,marginBottom:13}}>{summary.unlocks.length} succès débloqués sur {ALL_MUSCULATION_ACHIEVEMENTS.length} · récompenses XP domaine</Text><AchievementList p={p} summary={summary}/></View>:null}
+      {screen==='achievements'?<View><Text style={{color:p.muted,marginBottom:13}}>{summary.unlocks.length} succès débloqués sur {ALL_MUSCULATION_ACHIEVEMENTS.length} · récompenses XP Musculation</Text><AchievementList p={p} summary={summary}/></View>:null}
       {screen==='dashboard'?<View>
         <Text style={{color:p.muted,marginBottom:13}}>{entries.length} saisies · {fmt(summary.totalVolumeKg)} kg cumulés · {fmt(summary.totalCardioMinutes)} min de cardio</Text>
         <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
@@ -839,7 +738,6 @@ export default function App(){
       </>:null}
     </ModalFrame>
     {ready&&(screen!=='entry'||timerOffscreen)?<RestTimer p={p} timer={timer} inline={false}/>:null}
-    {screen==='entretien'?<Pressable onPress={()=>openEntretienEntry()} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5})}><Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text></Pressable>:null}
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}
@@ -847,7 +745,7 @@ export default function App(){
       p={p} onClose={()=>setCelebrations(queue=>queue.slice(1))}/>:null}
     <ModalFrame visible={info} onClose={closeModal} p={p}>
       <Heading text="Comment ça marche ?" p={p}/>
-      <Text style={{color:p.text,lineHeight:24}}>Une saisie peut contenir autant d'exercices et de séries que souhaité. Plusieurs saisies réalisées le même jour forment une séance dans l’historique.\n\nPour les exercices de force, les XP Musculation valent 100 × (répétitions × charge effective) ÷ (répétitions de référence × charge de référence). Ces XP sont ensuite réparties proportionnellement entre les muscles selon leur implication, sans multiplicateur supplémentaire. La référence et sa convention de saisie sont indiquées dans les détails de chaque exercice. Les exercices cardio utilisent la durée et une intensité (50, 100 ou 150 XP/min), avec un partage Cardio/muscles. Les gains de compétences ont leur propre niveau.\n\nLes succès débloqués ajoutent une récompense d’XP au domaine uniquement. Toute la progression est recalculable à partir de l'historique.</Text>
+      <Text style={{color:p.text,lineHeight:24}}>Une saisie peut contenir autant d'exercices et de séries que souhaité. Plusieurs saisies réalisées le même jour forment une séance dans l’historique.\n\nPour les exercices de force, les XP Musculation valent 100 × (répétitions × charge effective) ÷ (répétitions de référence × charge de référence). Ces XP sont ensuite réparties proportionnellement entre les muscles selon leur implication, sans multiplicateur supplémentaire. La référence et sa convention de saisie sont indiquées dans les détails de chaque exercice. Les exercices cardio utilisent la durée et une intensité (10, 20 ou 30 XP/min), avec un partage Cardio/muscles. Les gains de compétences ont leur propre niveau.\n\nLes succès débloqués ajoutent une récompense d’XP au domaine uniquement. Toute la progression est recalculable à partir de l'historique.</Text>
     </ModalFrame>
     <ModalFrame visible={!!exerciseInfo} onClose={closeModal} p={p}>
       {exerciseInfo?<View>

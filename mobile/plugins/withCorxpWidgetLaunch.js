@@ -8,7 +8,7 @@ module.exports=function withCorxpWidgetLaunch(config){
   return withDangerousMod(config,['android',async config=>{
     const packageName=config.android?.package;
     if(!packageName)throw new Error('CorXP : android.package requis pour le widget');
-    for(const widgetName of ['ProgressWidget','GlobalProgressWidget']){
+    for(const widgetName of ['ProgressWidget']){
       const providerName=widgetName+'Provider';
       const target=path.join(config.modRequest.platformProjectRoot,'app','src','main','java',
         ...packageName.split('.'),providerName+'.kt');
