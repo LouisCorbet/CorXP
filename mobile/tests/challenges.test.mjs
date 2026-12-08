@@ -144,3 +144,18 @@ test('un record de charge utilise uniquement une référence avec le même nombr
   current.items[0].sets[0].reps=10;
   assert.equal(challengeProgress(daily,[before,current],75,start+HOUR)[0].current,1);
 });
+
+test('une saisie est consommée dans l’ordre et le reste est disponible pour le défi suivant',()=>{
+ const first=CHALLENGES.daily.find(c=>c.name==='Petit compteur');
+ const second=CHALLENGES.daily.find(c=>c.name==='Le quart de cent');
+ const original=CHALLENGES.daily.slice();const random=Math.random;
+ try{
+  CHALLENGES.daily.splice(0,CHALLENGES.daily.length,first,second);Math.random=()=>0;
+  const e=lift(HOUR);e.items[0].sets[0].reps=30;
+  const next=advanceChallenges(active(window(first.id)),[e],75,start+HOUR,undefined,undefined,e.id);
+  assert.equal(next.bonuses.filter(b=>b.cadence==='daily').length,1);
+  assert.equal(next.active.daily.challengeId,second.id);
+  assert.equal(next.active.daily.cursor.offset,20);
+  assert.equal(challengeProgress(next.active.daily,[e],75,start+HOUR)[0].current,10);
+ }finally{CHALLENGES.daily.splice(0,CHALLENGES.daily.length,...original);Math.random=random;}
+});

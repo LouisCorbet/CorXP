@@ -22,11 +22,11 @@ test('exemple poids du corps : poids de profil actuel et étalon fixe distincts'
   assert.equal(a.exerciseReference.value,70);assert.equal(a.repetitions,10);
   assert.equal(a.domainXp,60);assert.ok(b.domainXp>a.domainXp);
 });
-test('cardio et gainage : 100 XP par minute réparties directement',()=>{
+test('cardio 20 XP et gainage 100 XP par minute réparties directement',()=>{
   for(const id of ['velo','gainage-planche']){
     const d=exerciseXpDetails(getExercise(id),70);
-    assert.equal(d.weighted,false);assert.equal(d.minutes,1);assert.equal(d.domainXp,100);
-    for(const row of d.rows)assert.equal(row.xp,row.percent);
+    assert.equal(d.weighted,false);assert.equal(d.minutes,1);assert.equal(d.domainXp,id==='velo'?20:100);
+    for(const row of d.rows)assert.equal(row.xp,row.percent*d.domainXp/100);
   }
 });
 test('toutes les fiches reflètent le moteur sans mutation du catalogue',()=>{

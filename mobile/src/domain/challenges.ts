@@ -8,7 +8,9 @@ const DAY = 86_400_000;
 export const CADENCES = ['daily', 'weekly'] as const;
 const duration = {daily:DAY,weekly:7*DAY};
 
+export type ChallengeCursor = {entryId:string;setIndex:number;offset:number};
 export type ChallengeWindow = {
+  cursor?:ChallengeCursor;
   challengeId: string;
   cadence: Cadence;
   startsAt: number;
@@ -26,7 +28,7 @@ export type ChallengeState = {
 };
 export const EMPTY_CHALLENGES: ChallengeState = {active:{},bonuses:[]};
 
-type Row = { exerciseId: string; day: string; at: number; reps: number; seconds: number; weightKg:number; intensity?:string; entryId:string; templateId?:string };
+type Row = { setIndex:number; offset:number; size:number; whole:boolean; exerciseId: string; day: string; at: number; reps: number; seconds: number; weightKg:number; intensity?:string; entryId:string; templateId?:string };
 type Check = { label: string; current: number; target: number; attestation?: Attestation };
 
 const groupNames: Record<string,string> = {
@@ -51,14 +53,35 @@ const matches = (id: string, group?: string): boolean => {
 };
 
 function rowsFrom(entries: readonly ActivityEntry[]): Row[] {
-  return entries.flatMap(entry=>entry.items.flatMap(item=>item.sets.map(set=>({
-    exerciseId:item.exerciseId, day:entry.localDay, at:Date.parse(entry.createdAt),
-    reps:'seconds' in set?0:set.reps, seconds:'seconds' in set?set.seconds:0,
-    weightKg:'seconds' in set?0:set.weightKg,intensity:'seconds' in set?set.intensity:undefined,
-    entryId:entry.id,templateId:entry.templateId,
-  }))));
+  return [...entries].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)).flatMap(entry=>{
+    let setIndex=0;
+    return entry.items.flatMap(item=>item.sets.map(set=>({
+      exerciseId:item.exerciseId,day:entry.localDay,at:Date.parse(entry.createdAt),
+      reps:'seconds' in set?0:set.reps,seconds:'seconds' in set?set.seconds:0,
+      weightKg:'seconds' in set?0:set.weightKg,intensity:'seconds' in set?set.intensity:undefined,
+      entryId:entry.id,templateId:entry.templateId,setIndex:setIndex++,offset:0,
+      size:'seconds' in set?set.seconds:set.reps,whole:true
+    })));
+  });
 }
 
+function compareCursor(row:Row,c:ChallengeCursor):number{
+  return row.entryId.localeCompare(c.entryId)||row.setIndex-c.setIndex;
+}
+function fragment(row:Row,from:number,to:number):Row{
+  return {...row,offset:from,reps:row.reps?to-from:0,seconds:row.seconds?to-from:0,whole:from===0&&to===row.size};
+}
+function eligibleRows(window:ChallengeWindow,rows:Row[],now:number):Row[]{
+  return rows.flatMap(row=>{
+    if(row.at<window.startsAt||row.at>=window.endsAt||row.at>now)return [];
+    const c=window.cursor;
+    if(!c||row.at!==window.startsAt)return [row];
+    const cmp=compareCursor(row,c);
+    if(cmp<0)return [];
+    if(cmp>0)return [row];
+    return c.offset<row.size?[fragment(row,c.offset,row.size)]:[];
+  });
+}
 function groupBy(rows: Row[], key: 'day' | 'exerciseId'): Map<string,Row[]> {
   const groups = new Map<string,Row[]>();
   for (const row of rows) {
@@ -116,7 +139,8 @@ const metricLabel=(metric:Metric)=>({
 } as Partial<Record<Metric,string>>)[metric]??metric;
 
 function matchesMetric(row:Row,metric:Metric):boolean{
-  if(metric==='series'||metric==='reps')return row.reps>0;
+  if(metric==='series')return row.reps>0&&row.whole;
+  if(metric==='reps')return row.reps>0;
   if(metric==='kg')return row.reps>0&&row.weightKg>0;
   if(metric==='gainage')return row.seconds>0&&row.exerciseId.startsWith('gainage-');
   if(metric==='timed')return row.seconds>0&&getExercise(row.exerciseId)?.kind==='timed';
@@ -129,7 +153,7 @@ function evaluate(rule: Rule, rows: Row[], history: Row[], window: ChallengeWind
   switch (rule.type) {
     case 'record': {
       const prior=groupBy(history.filter(row=>row.at<window.startsAt&&row.reps>=rule.minimumReps),'exerciseId');
-      const successes=rows.filter(row=>row.reps>0).filter(row=>{
+      const successes=rows.filter(row=>row.reps>0&&row.whole).filter(row=>{
         const old=prior.get(row.exerciseId)??[];
         if(rule.metric==='repeat')return old.some(set=>set.reps===row.reps&&set.weightKg===row.weightKg);
         const comparable=old.filter(set=>rule.metric==='reps'?set.weightKg===row.weightKg:set.reps===row.reps&&set.weightKg>0);
@@ -157,8 +181,8 @@ function evaluate(rule: Rule, rows: Row[], history: Row[], window: ChallengeWind
       }
       return checks;
     }
-    case 'template': return [{label,current:new Set(rows.filter(row=>row.templateId).map(row=>row.entryId)).size,target:rule.target}];
-    case 'block': return [{label,current:rows.filter(row=>matchesMetric(row,rule.metric)&&row.seconds>=rule.target).length,target:rule.count}];
+    case 'template': return [{label,current:new Set(rows.filter(row=>row.templateId&&(!window.cursor||row.at!==window.startsAt||row.entryId!==window.cursor.entryId)).map(row=>row.entryId)).size,target:rule.target}];
+    case 'block': return [{label,current:rows.filter(row=>row.whole&&matchesMetric(row,rule.metric)&&row.seconds>=rule.target).length,target:rule.count}];
     case 'achievement': throw new Error('Un succès se vérifie sur l’historique des saisies');
     case 'attest': return [{label,current:Number(window.confirmed.includes(rule.key)),target:1,attestation:rule.key}];
     case 'days': {
@@ -169,7 +193,7 @@ function evaluate(rule: Rule, rows: Row[], history: Row[], window: ChallengeWind
     }
     case 'exercise': {
       const eligible = rule.inactiveDays ? inactiveExercises(history,window.startsAt,rule.inactiveDays) : null;
-      const groups = groupBy(rows.filter(row=>row.reps>0&&(!eligible||eligible.has(row.exerciseId))),'exerciseId');
+      const groups = groupBy(rows.filter(row=>row.reps>0&&row.whole&&(!eligible||eligible.has(row.exerciseId))),'exerciseId');
       const qualifiedDays = (sets: Row[])=>[...groupBy(sets,'day').values()].filter(day=>day.length>=rule.series).length;
       const current = [...groups.values()].filter(sets=>rule.days?qualifiedDays(sets)>=rule.days:sets.length>=rule.series).length;
       if (rule.days && rule.target===1) {
@@ -196,12 +220,12 @@ export function getChallenge(window: ChallengeWindow): Challenge | undefined {
 }
 
 function progressFor(window: ChallengeWindow, entries: readonly ActivityEntry[], rows: Row[], weightKg: number, now: number, context:ChallengeContext=EMPTY_CHALLENGE_CONTEXT) {
-  const eligible = rows.filter(row=>row.at>=window.startsAt&&row.at<window.endsAt&&row.at<=now);
+  const eligible = eligibleRows(window,rows,now);
   return getChallenge(window)?.rules.flatMap(rule=>{
     if(rule.type!=='achievement')return evaluate(rule,eligible,rows,window,window.weightKg??weightKg,context,now);
     const current=calculateSummary(entries).unlocks.filter(unlock=>{
       const at=Date.parse(unlock.at);
-      return at>=window.startsAt&&at<window.endsAt&&at<=now;
+      return at>=window.startsAt&&at<window.endsAt&&at<=now&&!(window.cursor&&at===window.startsAt&&unlock.entryId&&unlock.entryId.localeCompare(window.cursor.entryId)<=0);
     }).length;
     return [{label:describeChallengeRule(rule,weightKg),current,target:rule.target}];
   })??[];
@@ -233,7 +257,7 @@ function draw(cadence:Cadence,start:number,rows:Row[],weightKg:number,context:Ch
 }
 
 export function advanceChallenges(state: ChallengeState, entries: readonly ActivityEntry[], weightKg: number, now: number,
-  confirmation?: ChallengeWindow, context:ChallengeContext=EMPTY_CHALLENGE_CONTEXT): ChallengeState {
+  confirmation?: ChallengeWindow, context:ChallengeContext=EMPTY_CHALLENGE_CONTEXT, submittedId?:string): ChallengeState {
   const rows = rowsFrom(entries);
   let next = state;
   for (const cadence of CADENCES) {
@@ -258,7 +282,7 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
     const challenge = getChallenge(window)!;
     let checks = progressFor(window,entries,rows,weightKg,now,context);
     if (confirmation && window===previous && confirmation.cadence===cadence
-      && confirmation.startsAt===window.startsAt && confirmation.challengeId===window.challengeId
+      && confirmation.startsAt===window.startsAt && confirmation.challengeId===window.challengeId && JSON.stringify(confirmation.cursor)===JSON.stringify(window.cursor)
       && checks.every(check=>check.attestation||check.current>=check.target)) {
       const confirmed = checks.flatMap(check=>check.attestation?[check.attestation]:[]);
       if (confirmed.length) {
@@ -266,12 +290,48 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
         checks = progressFor(window,entries,rows,weightKg,now,context);
       }
     }
-    if (checks.every(check=>check.current>=check.target)) {
-      const bonus = {...window,multiplier:challenge.multiplier,completedAt:now};
-      // Prevent the last qualifying entry from counting towards the next challenge.
-      const start = rows.some(row=>row.at===now)?now+1:now;
-      next = {...next,bonuses:[...next.bonuses,bonus]};
-      window = draw(cadence,start,rows,weightKg,context,challenge.id);
+    while (checks.length&&checks.every(check=>check.current>=check.target)) {
+      const completedChallenge=getChallenge(window)!;
+      const bonus={...window,multiplier:completedChallenge.multiplier,completedAt:now};
+      const submitted=submittedId?entries.find(entry=>entry.id===submittedId):undefined;
+      const candidates=submitted?eligibleRows(window,rows,now).filter(row=>row.entryId===submitted.id):[];
+      // For manual confirmations and edits, retain the previous renewal semantics.
+      let boundary:Row|undefined;
+      if(candidates.length&&!confirmation){
+        const prior=rows.filter(row=>row.entryId!==submittedId);
+        const earlier=entries.filter(entry=>entry.id!==submittedId);
+        const accepted:Row[]=[];
+        // Achievements and templates use the complete entry and are indivisible.
+        const indivisible=completedChallenge.rules.some(rule=>rule.type==='achievement'||rule.type==='template'||rule.type==='measure'||rule.type==='attest');
+        const complete=(partial:Row[])=>progressFor(window!,indivisible?entries:earlier,[...prior,...accepted,...partial],weightKg,now,context).every(check=>check.current>=check.target);
+        if(indivisible){boundary=candidates[candidates.length-1];}
+        else if(!complete([])){
+          for(const row of candidates){
+            if(complete([row])){
+              // Monotone totals may complete inside a series; series/record/block rules only
+              // see whole rows. Binary search avoids iterating through every repetition.
+              let low=row.offset+1,high=row.offset+row.reps+row.seconds;
+              while(low<high){
+                const mid=Math.floor((low+high)/2);
+                if(complete([fragment(row,row.offset,mid)]))high=mid;else low=mid+1;
+              }
+              boundary=fragment(row,row.offset,low);break;
+            }
+            accepted.push(row);
+          }
+        }
+      }
+      next={...next,bonuses:[...next.bonuses,bonus]};
+      if(!boundary){
+        const start=rows.some(row=>row.at===now)?now+1:now;
+        window=draw(cadence,start,rows,weightKg,context,completedChallenge.id);
+        break;
+      }
+      const cursor={entryId:boundary.entryId,setIndex:boundary.setIndex,offset:boundary.offset+boundary.reps+boundary.seconds};
+      // The next window begins at the very next repetition, not the next entry.
+      window={...draw(cadence,boundary.at,rows,weightKg,context,completedChallenge.id),cursor};
+      checks=progressFor(window,entries,rows,weightKg,now,context);
+      if(!eligibleRows(window,rows,now).some(row=>row.entryId===submittedId))break;
     }
     if (window!==previous) next = {...next,active:{...next.active,[cadence]:window}};
   }

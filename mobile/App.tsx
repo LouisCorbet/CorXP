@@ -535,7 +535,7 @@ export default function App(){
     const templateId=editingEntry?undefined:loadDraft<string>(ENTRY_TEMPLATE_SOURCE_KEY)??undefined;
     const entry=editingEntry&&editingItemId?replaceExercise(editingEntry,editingItemId,submitted.items):{...submitted,templateId};
     const next=editingEntry?entries.map(e=>e.id===entry.id?entry:e):[...entries,entry];
-    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now(),undefined,challengeContext);
+    const nextChallenges=advanceChallenges(challenges,next,profile.weightKg,Date.now(),undefined,challengeContext,editingEntry?undefined:entry.id);
     const updated=calculateSummary(next,nextChallenges.bonuses);
     const challengeUpdate=nextChallenges===challenges?undefined:nextChallenges;
     if(editingEntry)updateEntry(entry,challengeUpdate);

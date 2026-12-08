@@ -27,7 +27,7 @@ export function ExerciseArt({size=64,accent='#B6A4FF',ink='#F7F4FF',id='',kind='
   const pull=/traction|tirage-vertical|pullover/.test(id);
   const row=/rowing|tirage-horizontal|face-pull/.test(id);
   const curls=/curl|flexion-poignets|extension-poignets/.test(id);
-  const press=/^dm-|elevations|oiseau|shrugs|tirage-menton/.test(id);
+  const press=/^dm-|elevations|oiseau|reverse-fly|shrugs|tirage-menton/.test(id);
   const legs=/squat|presse-cuisses|leg-extension|fentes|mollets|stair/.test(id);
   const hinge=/sdterre|good-morning|hip-thrust|glute|kickback|extensions-lombaires/.test(id);
   const plank=/gainage|bird-dog/.test(id);
