@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.7.0",
+    "changes": [
+      "CorXP se concentre exclusivement sur la musculation : ouverture directe sur la progression, suppression de la liste des domaines et des écrans Entretien.",
+      "Suppression des widgets Entretien et Progression globale ; conservation du widget Musculation.",
+      "Les anciennes données Entretien restent stockées localement mais ne sont plus utilisées ni affichées."
+    ]
+  },
+  {
     "version": "0.6.2",
     "changes": [
       "Correction de la compilation Kotlin du module de mise à jour Android ; vérification de signature APK conservée."
