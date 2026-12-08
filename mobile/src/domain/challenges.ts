@@ -318,10 +318,10 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
       }
     }
     while (checks.length&&checks.every(check=>check.current>=check.target)) {
-      const completedChallenge=getChallenge(window)!;
-      const bonus={...window,multiplier:completedChallenge.multiplier,completedAt:now};
-      const submitted=submittedId?entries.find(entry=>entry.id===submittedId):undefined;
-      const candidates=submitted?eligibleRows(window,rows,now).filter(row=>row.entryId===submitted.id):[];
+      const completedChallenge:Challenge=getChallenge(window)!;
+      const bonus:ChallengeBonus={...window,multiplier:completedChallenge.multiplier,completedAt:now};
+      const submitted:ActivityEntry|undefined=submittedId?entries.find(entry=>entry.id===submittedId):undefined;
+      const candidates:Row[]=submitted?eligibleRows(window,rows,now).filter(row=>row.entryId===submitted.id):[];
       // For manual confirmations and edits, retain the previous renewal semantics.
       let boundary:Row|undefined;
       if(candidates.length&&!confirmation){
@@ -329,7 +329,7 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
         const earlier=entries.filter(entry=>entry.id!==submittedId);
         const accepted:Row[]=[];
         // Achievements and templates use the complete entry and are indivisible.
-        const indivisible=completedChallenge.rules.some(rule=>rule.type==='achievement'||rule.type==='template'||rule.type==='measure'||rule.type==='attest');
+        const indivisible:boolean=completedChallenge.rules.some((rule:Rule)=>rule.type==='achievement'||rule.type==='template'||rule.type==='measure'||rule.type==='attest');
         const complete=(partial:Row[])=>progressFor(window!,indivisible?entries:earlier,[...prior,...accepted,...partial],weightKg,now,context).every(check=>check.current>=check.target);
         if(indivisible){boundary=candidates[candidates.length-1];}
         else if(!complete([])){
@@ -354,7 +354,7 @@ export function advanceChallenges(state: ChallengeState, entries: readonly Activ
         window=draw(cadence,start,rows,weightKg,context,completedChallenge.id);
         break;
       }
-      const cursor={entryId:boundary.entryId,setIndex:boundary.setIndex,offset:boundary.offset+boundary.reps+boundary.seconds};
+      const cursor:ChallengeCursor={entryId:boundary.entryId,setIndex:boundary.setIndex,offset:boundary.offset+boundary.reps+boundary.seconds};
       // The next window begins at the very next repetition, not the next entry.
       window={...draw(cadence,boundary.at,rows,weightKg,context,completedChallenge.id),cursor};
       checks=progressFor(window,entries,rows,weightKg,now,context);
