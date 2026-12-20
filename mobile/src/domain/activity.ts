@@ -1,3 +1,4 @@
+import {replayXp,type Gain,type Loss,type Period} from './inactivity';
 import type { ColorMode, Theme } from './themes';
 import { challengeMultiplier, type ChallengeBonus } from './challenges';
 import { EXERCISES, getExercise } from './exercises';
@@ -86,11 +87,12 @@ export type AchievementUnlock = { id:string; at:string; entryId?:string; rewardX
 export type Performance = { exerciseId:string; reps:number; weightKg:number; date:string; entryId:string };
 export type TimedRecord = {exerciseId:string;seconds:number;date:string;entryId:string;intensity?:'low'|'medium'|'high'};
 export type Summary = {
-  domainXp:number; skills:Partial<Record<Skill,number>>; unlocks:AchievementUnlock[];
+  losses?:Loss[]; domainXp:number; skills:Partial<Record<Skill,number>>; unlocks:AchievementUnlock[];
   records:Performance[]; timedRecords:TimedRecord[]; entriesWithXp:{entry:ActivityEntry;practiceXp:number;achievementXp:number}[];
   totalVolumeKg:number; totalCardioMinutes:number; challengeCounts?: Record<string,number>;
 };
-export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readonly ChallengeBonus[]=[]):Summary {
+export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readonly ChallengeBonus[]=[],period?:Period):Summary {
+  const gains:Gain[]=[];
   const sorted=[...entries].sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id));
   const skills:Partial<Record<Skill,number>>={}, unlocks:AchievementUnlock[]=[];
   const best=new Map<string,Performance>(),bestTimed=new Map<string,TimedRecord>(),seen=new Set<string>(),days=new Set<string>(),maxWeights=new Map<string,number>(),maxReps=new Map<string,number>();
@@ -143,6 +145,7 @@ export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readon
       }
     }
     domainXp=cents(domainXp+practice.domainXp+achievementXp);
+    if(period)gains.push({day:entry.localDay,xp:practice.domainXp+achievementXp,skills:practice.skills});
     entriesWithXp.push({entry,practiceXp:practice.domainXp,achievementXp});
   }
   const completed=[...bonuses].sort((a,b)=>(a.completedAt??a.startsAt)-(b.completedAt??b.startsAt));
@@ -153,9 +156,10 @@ export function calculateSummary(entries:readonly ActivityEntry[],bonuses:readon
     const milestone=matching[achievement.target-1];
     if(!milestone)continue;
     unlocks.push({id:achievement.id,at:new Date(milestone.completedAt??milestone.startsAt).toISOString(),rewardXp:achievement.rewardXp});
+    if(period)gains.push({day:localCalendarDay(new Date(milestone.completedAt??milestone.startsAt)),xp:achievement.rewardXp});
     domainXp=cents(domainXp+achievement.rewardXp);
   }
-  return {domainXp,skills,unlocks,challengeCounts,records:[...best.values()],timedRecords:[...bestTimed.values()],entriesWithXp,totalVolumeKg:cents(totalVolumeKg),totalCardioMinutes:cents(totalCardioMinutes)};
+  return {...(period?replayXp(gains,period):{domainXp,skills}),unlocks,challengeCounts,records:[...best.values()],timedRecords:[...bestTimed.values()],entriesWithXp,totalVolumeKg:cents(totalVolumeKg),totalCardioMinutes:cents(totalCardioMinutes)};
 }
 export type DaySession={day:string;entries:ActivityEntry[];xp:number;practiceXp:number;achievementXp:number;sets:number;exercises:number};
 export function groupSessions(summary:Summary):DaySession[]{

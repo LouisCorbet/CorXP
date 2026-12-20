@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.9.0",
+    "changes": [
+      "Après deux jours complets de repos, perte de 100 XP, puis 158,50 XP, puis 200 XP et ainsi de suite. Chaque séance réinitialise le compteur. Aucun retrait rétroactif à la mise à jour.",
+      "Les pertes réduisent les XP globaux et sont réparties entre les muscles au prorata de leurs XP. Elles apparaissent en rouge dans les graphiques et dans un bilan à l’ouverture."
+    ]
+  },
+  {
     "version": "0.8.0",
     "changes": [
       "Le graphique affiche les sept derniers jours, repos compris. Touchez-le pour parcourir les XP jour par jour depuis la première séance.",

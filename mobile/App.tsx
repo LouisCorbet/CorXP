@@ -15,7 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
 import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesome-app-icon';
-import { ACHIEVEMENTS, CHALLENGE_ACHIEVEMENTS, newId, calculateEntry, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
+import { ACHIEVEMENTS, CHALLENGE_ACHIEVEMENTS, newId, calculateEntry, localCalendarDay, calculateSummary as computeSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLES, type Skill } from './src/domain/musculation';
@@ -180,27 +180,28 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
     </Card>}
   </View>;
 }
-function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
+function SessionChart({sessions,p,today}:{today:Date;sessions:Pick<DaySession,"day"|"xp">[];p:UiPalette}){
   const [open,setOpen]=useState(false);
-  const [today,setToday]=useState(()=>new Date());
-  useEffect(()=>{
-    const refresh=()=>setToday(new Date());
-    const midnight=new Date(today);
-    midnight.setHours(24,0,0,0);
-    const timer=setTimeout(refresh,Math.max(1,midnight.getTime()-Date.now()));
-    const sub=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
-    return ()=>{clearTimeout(timer);sub.remove();};
-  },[today]);
   const week=dailyXp(sessions,today).reverse();
   const history=open?dailyXp(sessions,today,true):[];
-  const peak=(days:typeof week)=>days.reduce((max,d)=>Math.max(max,d.xp),1);
-  const weekMax=peak(week),historyMax=peak(history);
+  function scale(days:typeof week){
+    const high=days.reduce((v,d)=>Math.max(v,d.xp),0);
+    const low=days.reduce((v,d)=>Math.min(v,d.xp),0);
+    const unit=110/Math.max(1,high-low);
+    return {unit,axis:high*unit};
+  }
+  const weekScale=scale(week),historyScale=scale(history);
   function bar({day,xp}:typeof week[number],index:number,full:boolean){
-    const height=xp?Math.max(3,110*xp/(full?historyMax:weekMax)):1;
+    const {unit,axis}=full?historyScale:weekScale;
+    const height=xp?Math.max(2,Math.abs(xp)*unit):0;
+    const color=xp<0?'#E5484D':index%2?p.secondary:p.accent;
     return <View key={day} accessible accessibilityLabel={dateLabel(day)+' • '+fmt(xp)+' XP'}
       style={[{justifyContent:'flex-end',alignItems:'center',height:180},full?{width:72}:{flex:1}]}>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={{color:p.text,fontSize:11}}>{fmt(xp)}</Text>
-      <View style={{height,width:'80%',backgroundColor:xp?(index%2?p.secondary:p.accent):p.line,borderTopLeftRadius:6,borderTopRightRadius:6,marginTop:5}}/>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{color:xp<0?color:p.text,fontSize:11,marginBottom:5}}>{fmt(xp)}</Text>
+      <View style={{width:'100%',height:112,alignItems:'center'}}>
+        <View style={{position:'absolute',top:axis,width:'100%',height:1,backgroundColor:p.line}}/>
+        <View style={{position:'absolute',top:xp<0?axis:Math.max(0,axis-height),height,width:'80%',backgroundColor:color,borderRadius:3}}/>
+      </View>
       <Text style={{color:p.muted,fontSize:10,marginTop:6}}>{dateLabel(day).slice(0,5)}</Text>
       {full&&<Text style={{color:p.muted,fontSize:10}}>{day.slice(0,4)}</Text>}
     </View>;
@@ -223,7 +224,7 @@ function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
     </ModalFrame>}
   </>;
 }
-function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;onSession:(session:DaySession)=>void}){
+function ActivityDashboard({p,summary,onSession,today}:{today:Date;p:UiPalette;summary:Summary;onSession:(session:DaySession)=>void}){
   const [tab,setTab]=useState<'sessions'|'records'>('sessions'),[filter,setFilter]=useState<Exercise|null>(null),[reps,setReps]=useState<number|null>(null),[picker,setPicker]=useState(false);
   const sessions=groupSessions(summary);
   const records=summary.records.filter(r=>(!filter||r.exerciseId===filter.id)&&(reps===null||r.reps===reps)).sort((a,b)=>a.exerciseId.localeCompare(b.exerciseId)||a.reps-b.reps);
@@ -231,7 +232,7 @@ function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;on
   const repOptions=[...new Set(summary.records.filter(r=>!filter||r.exerciseId===filter.id).map(r=>r.reps))].sort((a,b)=>a-b);
   return <View>
     <View style={{flexDirection:'row',marginBottom:18}}><Action p={p} label="Mes séances" accent={tab==='sessions'} onPress={()=>setTab('sessions')}/><Action p={p} label="Mes perfs" accent={tab==='records'} onPress={()=>setTab('records')}/></View>
-    {tab==='sessions'?<><SessionChart sessions={sessions} p={p}/>{sessions.length?sessions.map(session=><LinkCard key={session.day} p={p} name={dateLabel(session.day)}
+    {tab==='sessions'?<><SessionChart today={today} sessions={[...sessions,...(summary.losses??[]).map(l=>({day:l.day,xp:-l.xp}))]} p={p}/>{sessions.length?sessions.map(session=><LinkCard key={session.day} p={p} name={dateLabel(session.day)}
       sub={`${session.entries.length} saisie(s) · ${session.exercises} exercices · ${fmt(session.xp)} XP`}
       onPress={()=>onSession(session)} mark={<Text style={{fontSize:29,color:p.accent}}>▤</Text>}/>):<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>}</>:<View>
       <View style={{flexDirection:'row',flexWrap:'wrap',marginBottom:10}}>
@@ -284,12 +285,35 @@ export default function App(){
   const entryDraftKey=editingEntry?`musculation-edit-${editingEntry.id}-${editingItemId}`:ENTRY_DRAFT_KEY;
   const p=paletteFor(profile.theme,profile.colorMode);
   const updates=useAppUpdates(ready);
-  const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses]);
+  const [today,setToday]=useState(()=>new Date());
+  useEffect(()=>{
+    const refresh=()=>setToday(new Date());
+    const midnight=new Date(today);
+    midnight.setHours(24,0,0,0);
+    const timer=setTimeout(refresh,Math.max(1,midnight.getTime()-Date.now()));
+    const sub=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
+    return ()=>{clearTimeout(timer);sub.remove();};
+  },[today]);
+  const [start,setStart]=useState('');
+  const [seen,setSeen]=useState('');
+  const dayKey=localCalendarDay(today);
+  const calculateSummary=(list:ActivityEntry[],bonuses:readonly ChallengeBonus[])=>
+    computeSummary(list,bonuses,start?{start,today:dayKey}:undefined);
+  const summary=useMemo(()=>calculateSummary(entries,challenges.bonuses),[entries,challenges.bonuses,start,dayKey]);
+  const pending=(summary.losses??[]).filter(loss=>loss.day>seen);
+  const dismissLosses=()=>{
+    const last=pending[pending.length-1]?.day;
+    if(last){saveDraft('inactivity-seen',last);setSeen(last);}
+  };
   const progress=progressFromTotalXp(summary.domainXp);
   const recents=useMemo(()=>[...new Set(entries.slice().reverse().flatMap(e=>e.items.map(i=>i.exerciseId)))].slice(0,6),[entries]);
   useEffect(()=>{
     try{
       ensureActivitySchema();
+      const activation=loadDraft<string>('inactivity-start');
+      if(!activation)saveDraft('inactivity-start',dayKey);
+      setStart(activation??dayKey);
+      setSeen(loadDraft<string>('inactivity-seen')??'');
       timer.restore();
       const loaded=loadProfile();
       setProfile(loaded);setNameDraft(loaded.name);setWeightDraft(String(loaded.weightKg));
@@ -363,7 +387,7 @@ export default function App(){
     const timer=setTimeout(refresh,Math.max(0,nextExpiry-Date.now()));
     const subscription=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
     return ()=>{clearTimeout(timer);subscription.remove();};
-  },[ready,challenges,entries,profile.weightKg,challengeContext]);
+  },[ready,challenges,entries,profile.weightKg,challengeContext,start,dayKey]);
   // Android actualise l'icône du lanceur quand l'app retourne en arrière-plan.
   // Cela évite qu'Android ferme brutalement l'activité pendant une saisie.
   useEffect(()=>{
@@ -375,6 +399,10 @@ export default function App(){
   const updateProfile=(next:StoredProfile)=>{
     try{
       ensureActivitySchema();
+      const activation=loadDraft<string>('inactivity-start');
+      if(!activation)saveDraft('inactivity-start',dayKey);
+      setStart(activation??dayKey);
+      setSeen(loadDraft<string>('inactivity-seen')??'');
       saveProfile(next);
       setProfile(next);
     }catch(e){console.error('CorXP profile save',e);Alert.alert('Impossible d’enregistrer le profil',String(e));}
@@ -711,7 +739,7 @@ export default function App(){
       {screen==='achievements'?<View><Text style={{color:p.muted,marginBottom:13}}>{summary.unlocks.length} succès débloqués sur {ALL_MUSCULATION_ACHIEVEMENTS.length} · récompenses XP Musculation</Text><AchievementList p={p} summary={summary}/></View>:null}
       {screen==='dashboard'?<View>
         <Text style={{color:p.muted,marginBottom:13}}>{entries.length} saisies · {fmt(summary.totalVolumeKg)} kg cumulés · {fmt(summary.totalCardioMinutes)} min de cardio</Text>
-        <ActivityDashboard p={p} summary={summary} onSession={setSessionInfo}/>
+        <ActivityDashboard today={today} p={p} summary={summary} onSession={setSessionInfo}/>
       </View>:null}
     </ScrollView>
     <ModalFrame p={p} visible={screen==='profile'&&profileSection!==null} onClose={()=>setProfileSection(null)}>
@@ -786,7 +814,12 @@ export default function App(){
     {screen==='domain'?<Pressable onPress={()=>go('entry')} style={({pressed})=>({position:'absolute',bottom:23,right:19,backgroundColor:pressed?p.text:p.accent,paddingHorizontal:25,paddingVertical:16,borderRadius:26,elevation:5,transform:[{scale:pressed?0.95:1}]})}>
       <Text style={{color:p.bg,fontWeight:'900',fontSize:18}}>＋ Saisie</Text>
     </Pressable>:null}
-    {celebrations.length>0?<Celebration key={celebrations[0].key} item={celebrations[0]}
+    {pending.length>0?<ModalFrame visible p={p} onClose={dismissLosses}>
+      <Text style={{color:p.text,fontWeight:'900',fontSize:21}}>Malus d’inactivité</Text>
+      <Text style={{color:'#E5484D',fontSize:30,fontWeight:'900',marginVertical:12}}>−{fmt(pending.reduce((sum,l)=>sum+l.xp,0))} XP</Text>
+      <Text style={{color:p.text,marginBottom:12}}>Après deux jours de repos, les pertes réduisent ton total et se répartissent entre tes muscles selon leurs XP. Chaque séance remet le compteur à zéro.</Text>
+      {pending.map(loss=><Text key={loss.day} style={{color:p.muted,marginBottom:8}}>{dateLabel(loss.day)} · −{fmt(loss.xp)} XP</Text>)}
+    </ModalFrame>:celebrations.length>0?<Celebration key={celebrations[0].key} item={celebrations[0]}
       p={p} onClose={()=>setCelebrations(queue=>queue.slice(1))}/>:null}
     <ModalFrame visible={info} onClose={closeModal} p={p}>
       <Heading text="Comment ça marche ?" p={p}/>
