@@ -1,3 +1,4 @@
+import { dailyXp } from './src/domain/dailyXp';
 import { Celebration, type CelebrationItem } from './src/components/Celebration';
 import { UpdateSettings, useAppUpdates } from './src/components/UpdateSettings';
 import { ChallengePreferences } from './src/components/ChallengePreferences';
@@ -9,12 +10,12 @@ import { ChallengePanel, formatMultiplier } from './src/components/ChallengePane
 import { advanceChallenges, challengeMultiplier, getChallenge, EMPTY_CHALLENGES, type ChallengeBonus, type ChallengeWindow } from './src/domain/challenges';
 import React, { useEffect, useMemo, useState } from 'react';
 import Svg, { Path, Line, Polyline } from 'react-native-svg';
-import { Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { FlatList, Alert, Animated, AppState, BackHandler, Linking, Modal, Pressable, SafeAreaView, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import { NavigationBar } from 'expo-navigation-bar';
 import { getAppIconState, setAppIcon, supportsAlternateIcons } from 'expo-awesome-app-icon';
-import { ACHIEVEMENTS, CHALLENGE_ACHIEVEMENTS, newId, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
+import { ACHIEVEMENTS, CHALLENGE_ACHIEVEMENTS, newId, calculateEntry, calculateSummary, groupSessions, type ActivityEntry, type DaySession, type StoredProfile, type Achievement, type Summary, isTimedSet } from './src/domain/activity';
 import { EXERCISES, type Exercise, getExercise } from './src/domain/exercises';
 import { getExerciseDescription } from './src/domain/exerciseInstructions';
 import { progressFromTotalXp, MUSCLES, type Skill } from './src/domain/musculation';
@@ -180,19 +181,47 @@ function DomainSkills({p,summary}:{p:UiPalette;summary:Summary}){
   </View>;
 }
 function SessionChart({sessions,p}:{sessions:DaySession[];p:UiPalette}){
-  const values=[...sessions.slice(0,7)].reverse();
-  const max=Math.max(1,...values.map(v=>v.xp));
-  return <Card p={p}>
-    <Text style={{color:p.text,fontWeight:'900',fontSize:17,marginBottom:5}}>XP par séance</Text>
-    <Text style={{color:p.muted,fontSize:12,marginBottom:12}}>Les 7 derniers jours d’activité</Text>
-    {values.length?<View style={{flexDirection:'row',alignItems:'flex-end',height:148,gap:6}}>
-      {values.map(day=><View key={day.day} style={{flex:1,justifyContent:'flex-end',alignItems:'center',height:'100%'}}>
-        <Text style={{color:p.muted,fontSize:10}}>{fmt(day.xp)}</Text>
-        <View style={{height:Math.max(4,99*day.xp/max),width:'85%',backgroundColor:values.indexOf(day)%2?p.secondary:p.accent,borderTopLeftRadius:6,borderTopRightRadius:6,marginTop:5}}/>
-        <Text style={{color:p.muted,fontSize:10,marginTop:6}}>{day.day.slice(8,10)}/{day.day.slice(5,7)}</Text>
-      </View>)}
-    </View>:<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>}
-  </Card>;
+  const [open,setOpen]=useState(false);
+  const [today,setToday]=useState(()=>new Date());
+  useEffect(()=>{
+    const refresh=()=>setToday(new Date());
+    const midnight=new Date(today);
+    midnight.setHours(24,0,0,0);
+    const timer=setTimeout(refresh,Math.max(1,midnight.getTime()-Date.now()));
+    const sub=AppState.addEventListener('change',state=>{if(state==='active')refresh();});
+    return ()=>{clearTimeout(timer);sub.remove();};
+  },[today]);
+  const week=dailyXp(sessions,today).reverse();
+  const history=open?dailyXp(sessions,today,true):[];
+  const peak=(days:typeof week)=>days.reduce((max,d)=>Math.max(max,d.xp),1);
+  const weekMax=peak(week),historyMax=peak(history);
+  function bar({day,xp}:typeof week[number],index:number,full:boolean){
+    const height=xp?Math.max(3,110*xp/(full?historyMax:weekMax)):1;
+    return <View key={day} accessible accessibilityLabel={dateLabel(day)+' • '+fmt(xp)+' XP'}
+      style={[{justifyContent:'flex-end',alignItems:'center',height:180},full?{width:72}:{flex:1}]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{color:p.text,fontSize:11}}>{fmt(xp)}</Text>
+      <View style={{height,width:'80%',backgroundColor:xp?(index%2?p.secondary:p.accent):p.line,borderTopLeftRadius:6,borderTopRightRadius:6,marginTop:5}}/>
+      <Text style={{color:p.muted,fontSize:10,marginTop:6}}>{dateLabel(day).slice(0,5)}</Text>
+      {full&&<Text style={{color:p.muted,fontSize:10}}>{day.slice(0,4)}</Text>}
+    </View>;
+  }
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel="Voir tout l’historique des XP par jour" onPress={()=>setOpen(true)}>
+      <Card p={p}>
+        <Text style={{color:p.text,fontWeight:'900',fontSize:17}}>XP par jour</Text>
+        <Text style={{color:p.muted,fontSize:12,marginTop:5}}>7 derniers jours</Text>
+        <View style={{flexDirection:'row'}}>{week.map((d,i)=>bar(d,i,false))}</View>
+        <Text style={{color:p.accent,fontWeight:'700',marginTop:16}}>Voir tout l’historique →</Text>
+      </Card>
+    </Pressable>
+    {open&&<ModalFrame visible p={p} onClose={()=>setOpen(false)}>
+      <Text style={{color:p.text,fontWeight:'900',fontSize:18}}>Historique des XP par jour</Text>
+      <Text style={{color:p.muted,marginVertical:12}}>{history.length?'Depuis le '+dateLabel(history[history.length-1].day):'Aucune séance enregistrée.'}</Text>
+      <FlatList horizontal inverted data={history} keyExtractor={d=>d.day}
+        getItemLayout={(_,index)=>({length:72,offset:72*index,index})}
+        renderItem={({item,index})=>bar(item,index,true)} style={{marginBottom:20}}/>
+    </ModalFrame>}
+  </>;
 }
 function ActivityDashboard({p,summary,onSession}:{p:UiPalette;summary:Summary;onSession:(session:DaySession)=>void}){
   const [tab,setTab]=useState<'sessions'|'records'>('sessions'),[filter,setFilter]=useState<Exercise|null>(null),[reps,setReps]=useState<number|null>(null),[picker,setPicker]=useState(false);
@@ -466,6 +495,22 @@ export default function App(){
     setChallenges(nextChallenges);
     setEntries(next);
     go(editingEntry?'dashboard':'domain');
+    if(!editingEntry){
+      const gained=updated.domainXp-summary.domainXp;
+      const base=calculateEntry(entry).domainXp;
+      const practice=updated.entriesWithXp.find(e=>e.entry.id===entry.id)?.practiceXp??base;
+      const level=progressFromTotalXp(updated.domainXp);
+      const recap:CelebrationItem={
+        key:'session-'+entry.id,kind:'session',title:`+${fmt(gained)} XP`,
+        details:[
+          `Exercices · ${fmt(base)} XP`,
+          `Bonus multiplicateurs · +${fmt(practice-base)} XP`,
+          `Succès · +${fmt(gained-practice)} XP`,
+          `Niveau ${level.level} · ${fmt(level.requiredForNext-level.earnedInLevel)} XP avant le niveau ${level.level+1}`
+        ]
+      };
+      setCelebrations(queue=>[recap,...queue]);
+    }
     musculationCelebrations(updated,nextChallenges.bonuses);
   };
   const openTemplates=(fromEntry:boolean)=>{

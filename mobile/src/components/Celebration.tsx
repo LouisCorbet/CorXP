@@ -2,8 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {AccessibilityInfo,Animated,Easing,Modal,Pressable,ScrollView,Text,View} from 'react-native';
 import Svg,{Circle,Defs,LinearGradient,RadialGradient,Stop,Path,G} from 'react-native-svg';
 import type {UiPalette} from './ExercisePicker';
-export type CelebrationItem={key:string;title:string;details:string[];kind?:'challenge'|'achievement'|'level'};
-const palette={challenge:{gold:'#FFD26A',light:'#FFF2B0',label:'DÉFI ACCOMPLI'},achievement:{gold:'#70E5B6',light:'#D0FFEF',label:'SUCCÈS DÉBLOQUÉ'},level:{gold:'#BCA3FF',light:'#F2E5FF',label:'NIVEAU SUPÉRIEUR'}};
+export type CelebrationItem={key:string;title:string;details:string[];kind?:'session'|'challenge'|'achievement'|'level'};
+const palette={session:{gold:'#64E6FF',light:'#DCFAFF',label:'BILAN DE SÉANCE'},challenge:{gold:'#FFD26A',light:'#FFF2B0',label:'DÉFI ACCOMPLI'},achievement:{gold:'#70E5B6',light:'#D0FFEF',label:'SUCCÈS DÉBLOQUÉ'},level:{gold:'#BCA3FF',light:'#F2E5FF',label:'NIVEAU SUPÉRIEUR'}};
 const particles=Array.from({length:24},(_,i)=>({angle:i*Math.PI*2/24,radius:76+(i%4)*19,size:3+i%4}));
 export function Celebration({item,p,onClose}:{item:CelebrationItem;p:UiPalette;onClose:()=>void}){
   const kind=item.kind??(item.key.includes('achievement')?'achievement':'level'),colors=palette[kind];

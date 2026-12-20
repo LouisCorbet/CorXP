@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.0",
+    "changes": [
+      "Le graphique affiche les sept derniers jours, repos compris. Touchez-le pour parcourir les XP jour par jour depuis la première séance.",
+      "Après chaque nouvelle saisie, le bilan présente les XP gagnés, les bonus et les XP restants avant le prochain niveau, avant les autres récompenses."
+    ]
+  },
+  {
     "version": "0.7.0",
     "changes": [
       "CorXP se concentre exclusivement sur la musculation : ouverture directe sur la progression, suppression de la liste des domaines et des écrans Entretien.",
