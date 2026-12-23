@@ -1,3 +1,4 @@
+import { estimateExerciseCalories } from '../domain/calories';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { type ActivityEntry, type EntryExercise, type StrengthSet, type TimedSet, localCalendarDay, newId, isTimedSet, calculateEntry } from '../domain/activity';
@@ -130,7 +131,7 @@ export function EntryScreen({p,bodyweightKg,previous,onCommit,onCancel,favorites
         <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:12}}>
           <ExerciseArt id={ex.id} label={ex.name} kind={ex.kind} size={51} accent={p.accent} ink={p.text}/>
           <View style={{flex:1}}><Text style={{color:p.text,fontSize:16,fontWeight:'800'}}>{ex.name}</Text>
-            <Text style={{color:p.accent,fontSize:12,fontWeight:'900',marginTop:3}}>+{xpForItem(item).toLocaleString('fr-FR',{maximumFractionDigits:2})} XP</Text>
+            <Text style={{color:p.accent,fontSize:12,fontWeight:'900',marginTop:3}}>+{xpForItem(item).toLocaleString('fr-FR',{maximumFractionDigits:2})} XP · ≈ {Math.round(estimateExerciseCalories(item,editing?.bodyweightKg??bodyweightKg))} kcal</Text>
             {ex.reference.unit==='kg'?<Text style={{color:p.muted,fontSize:11,marginTop:3}}>{LOAD_CONVENTIONS[ex.reference.convention]} · étalon {ex.reference.repetitions} × {ex.reference.value} kg</Text>:null}
             {ex.kind==='bodyweight'?<Text style={{color:p.muted,fontSize:11}}>Charge : {Math.round(bodyweightKg*(ex.bodyweightFraction??1)*10)/10} kg de poids corporel + lest</Text>:null}
           </View>
