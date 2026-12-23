@@ -1,3 +1,4 @@
+import { estimateEntryCalories, estimateExerciseCalories } from './src/domain/calories';
 import { dailyXp } from './src/domain/dailyXp';
 import { Celebration, type CelebrationItem } from './src/components/Celebration';
 import { UpdateSettings, useAppUpdates } from './src/components/UpdateSettings';
@@ -233,7 +234,7 @@ function ActivityDashboard({p,summary,onSession,today}:{today:Date;p:UiPalette;s
   return <View>
     <View style={{flexDirection:'row',marginBottom:18}}><Action p={p} label="Mes séances" accent={tab==='sessions'} onPress={()=>setTab('sessions')}/><Action p={p} label="Mes perfs" accent={tab==='records'} onPress={()=>setTab('records')}/></View>
     {tab==='sessions'?<><SessionChart today={today} sessions={[...sessions,...(summary.losses??[]).map(l=>({day:l.day,xp:-l.xp}))]} p={p}/>{sessions.length?sessions.map(session=><LinkCard key={session.day} p={p} name={dateLabel(session.day)}
-      sub={`${session.entries.length} saisie(s) · ${session.exercises} exercices · ${fmt(session.xp)} XP`}
+      sub={`${session.entries.length} saisie(s) · ${session.exercises} exercices · ${fmt(session.xp)} XP · ≈ ${Math.round(session.entries.reduce((sum, entry)=>sum+estimateEntryCalories(entry),0))} kcal`}
       onPress={()=>onSession(session)} mark={<Text style={{fontSize:29,color:p.accent}}>▤</Text>}/>):<Text style={{color:p.muted}}>Aucune séance enregistrée.</Text>}</>:<View>
       <View style={{flexDirection:'row',flexWrap:'wrap',marginBottom:10}}>
         <Action p={p} label={filter?filter.name:'Tous les exercices'} onPress={()=>setPicker(v=>!v)}/>
@@ -531,6 +532,7 @@ export default function App(){
       const recap:CelebrationItem={
         key:'session-'+entry.id,kind:'session',title:`+${fmt(gained)} XP`,
         details:[
+          `Calories dépensées · ≈ ${Math.round(estimateEntryCalories(entry))} kcal`,
           `Exercices · ${fmt(base)} XP`,
           `Bonus multiplicateurs · +${fmt(practice-base)} XP`,
           `Succès · +${fmt(gained-practice)} XP`,
@@ -845,7 +847,7 @@ export default function App(){
       {sessionInfo?<View>
         <Heading p={p} text={`Séance du ${dateLabel(sessionInfo.day)}`}/>
         <Text style={{color:p.muted,marginBottom:10}}>{sessionInfo.entries.length} saisie(s) · {sessionInfo.exercises} exercices · {sessionInfo.sets} séries</Text>
-        <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text></Card>
+        <Card p={p}><Text style={{color:p.accent,fontSize:22,fontWeight:'900'}}>+{fmt(sessionInfo.xp)} XP</Text><Text style={{color:p.muted}}>Pratique : {fmt(sessionInfo.practiceXp)} · succès : {fmt(sessionInfo.achievementXp)}</Text><Text style={{color:p.text,marginTop:6}}>Calories dépensées : ≈ {Math.round(sessionInfo.entries.reduce((sum,entry)=>sum+estimateEntryCalories(entry),0))} kcal</Text></Card>
         <Action p={p} accent label="Saisir en partant de cette séance" onPress={()=>repeatSession(sessionInfo)}/>
         {sessionInfo.entries.flatMap((entry,i)=>entry.items.map(item=>{
           const multiplier=challengeMultiplier(Date.parse(entry.createdAt),challenges.bonuses);
@@ -855,6 +857,7 @@ export default function App(){
             <View style={{flex:1}}>
               <Text style={{color:p.text,fontWeight:'800',fontSize:16}}>{getExercise(item.exerciseId)?.name??item.exerciseId}</Text>
               <Text style={{color:p.muted,fontSize:11,marginTop:3}}>Saisie {i+1} · {new Date(entry.createdAt).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}{multiplier>1?` · Bonus ${formatMultiplier(multiplier)}`:''}</Text>
+              <Text style={{color:p.muted,fontSize:11,marginTop:3}}>Exercice : ≈ {Math.round(estimateExerciseCalories(item,entry.bodyweightKg))} kcal · Saisie : ≈ {Math.round(estimateEntryCalories(entry))} kcal</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${getExercise(item.exerciseId)?.name}`} onPress={()=>beginEdit(entry,item.id)} style={{padding:10}}>
               <SessionIcon kind="edit" color={p.accent}/>
